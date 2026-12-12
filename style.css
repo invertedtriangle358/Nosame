@@ -532,7 +532,8 @@ body.is-resizing-composer {
 }
 
 .settings-panel-header h2,
-.settings-section h3 {
+.settings-section h3,
+.settings-section h4 {
     margin: 0;
 }
 
@@ -558,6 +559,7 @@ body.is-resizing-composer {
 }
 
 .settings-section {
+    flex: none;
     display: flex;
     flex-direction: column;
     gap: 12px;
@@ -580,10 +582,72 @@ body.is-resizing-composer {
     background: var(--c-btn-blue-hover);
 }
 
+#btnSavePublicKey,
 #btnSaveRelays,
 #btnSaveNgWords,
 #btnSaveBlockedPubkeys {
     background: var(--c-btn-blue-hover);
+}
+
+.settings-section input[type="text"] {
+    min-width: 0;
+}
+
+#publicKeyInput {
+    padding: 7px 8px;
+    border: 1px solid var(--c-border);
+    border-radius: var(--radius-m);
+    font-size: 1rem;
+}
+
+.key-actions {
+    flex-wrap: wrap;
+}
+
+.key-actions button {
+    background: var(--c-btn-blue);
+}
+
+.settings-section button:disabled,
+.settings-toggle input:disabled + span {
+    cursor: not-allowed;
+    opacity: 0.55;
+}
+
+.settings-section [role="status"] {
+    white-space: pre-line;
+    line-height: 1.6;
+}
+
+.settings-section [role="status"]:empty {
+    display: none;
+}
+
+.settings-section small:not([role="status"]) {
+    color: #e6e6e6;
+}
+
+.settings-section small[lang="en"] {
+    display: block;
+    margin-top: 2px;
+}
+
+.settings-toggle input:focus-visible + span {
+    outline: 2px solid var(--c-white);
+    outline-offset: 3px;
+}
+
+.local-filter {
+    padding-top: 12px;
+    border-top: 1px solid rgba(255, 255, 255, 0.35);
+}
+
+.local-filter + .local-filter {
+    margin-top: 16px;
+}
+
+.local-filter .ng-list:not(:empty) {
+    margin-top: 10px;
 }
 
 .relay-status {
@@ -613,6 +677,19 @@ body.is-resizing-composer {
     gap: 12px;
 }
 
+@media (max-width: 370px) {
+    .settings-panel-inner,
+    .settings-section {
+        padding-inline: 10px;
+    }
+
+    .settings-select,
+    .settings-toggle {
+        gap: 8px;
+        font-size: 0.9375rem;
+    }
+}
+
 .settings-select select {
     min-width: 64px;
     padding: 4px 8px;
@@ -622,6 +699,7 @@ body.is-resizing-composer {
 }
 
 .settings-toggle {
+    position: relative;
     cursor: pointer;
 }
 

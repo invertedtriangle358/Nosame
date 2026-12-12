@@ -1,4 +1,13 @@
 import { CONFIG, NOSTR_KINDS } from "./config.js";
+import { NostrCodec } from "./nostr-codec.js";
+
+function viewerSettings({ pubkey, timelineMode, umbrellaEnabled }) {
+    return {
+        pubkey: pubkey === null ? null : NostrCodec.normalizePubkey(pubkey),
+        timelineMode: pubkey && timelineMode === "follow" ? "follow" : "global",
+        umbrellaEnabled: Boolean(pubkey) && umbrellaEnabled === true,
+    };
+}
 
 export function parseRelayUrl(value) {
     if (typeof value !== "string" || value.length > 2048) return null;
@@ -292,6 +301,21 @@ export class StorageManager {
             "blockedPubkeys",
             this._normalizeBlockedPubkeys(pubkeys)
         );
+    }
+
+    getViewerSettings() {
+        try {
+            return viewerSettings(this._load("viewerSettings", { pubkey: null }));
+        } catch {
+            return viewerSettings({ pubkey: null });
+        }
+    }
+
+    saveViewerSettings(settings) {
+        const next = viewerSettings(settings);
+        // A single write keeps the mode and opt-in consistent with the selected key.
+        this._save("viewerSettings", next);
+        return next;
     }
 
     getComposerSide() {

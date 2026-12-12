@@ -52,7 +52,7 @@
   </header>
 
   <main id="appMain">
-    <aside id="settingsPanel" class="settings-panel" aria-hidden="true">
+    <aside id="settingsPanel" class="settings-panel" aria-hidden="true" inert>
       <div
         class="settings-panel-inner"
         role="dialog"
@@ -66,6 +66,20 @@
           </div>
           <button id="btnCloseMenu" class="settings-close" type="button" aria-label="設定を閉じる">×</button>
         </div>
+
+        <section class="settings-section" aria-labelledby="publicKeyTitle">
+          <div class="settings-section-header">
+            <h3 id="publicKeyTitle">公開鍵</h3>
+            <button id="btnSavePublicKey" type="button">保存</button>
+          </div>
+          <input id="publicKeyInput" type="text" aria-labelledby="publicKeyTitle"
+                 placeholder="npub または 64文字のhex" autocomplete="off" spellcheck="false" autocapitalize="none" />
+          <div class="settings-section-header key-actions">
+            <button id="btnGetPublicKey" type="button">NIP-07から登録</button>
+            <button id="btnRemovePublicKey" type="button" disabled>登録解除</button>
+          </div>
+          <small id="publicKeyStatus" role="status"></small>
+        </section>
 
         <section class="settings-section" aria-labelledby="relaySectionTitle">
           <div class="settings-section-header">
@@ -81,27 +95,20 @@
           </div>
         </section>
 
-        <section class="settings-section" aria-labelledby="ngSectionTitle">
-          <div class="settings-section-header">
-            <h3 id="ngSectionTitle">禁句</h3>
-            <button id="btnSaveNgWords" type="button">保存</button>
-          </div>
-
-          <div id="ngWordList" class="ng-list"></div>
-
-          <div class="ng-add-area">
-            <input id="ngWordInput" type="text" placeholder="NGワードを追加" aria-label="NGワード" />
-            <button id="btnAddNgWord" type="button">追加</button>
-          </div>
-        </section>
-
         <section class="settings-section" aria-labelledby="displaySectionTitle">
           <div class="settings-section-header">
             <h3 id="displaySectionTitle">表示</h3>
           </div>
 
+          <label class="settings-toggle">
+            <span>この公開鍵の雨を眺める<small lang="en">Show the follow timeline</small></span>
+            <input id="followInput" type="checkbox" role="switch" aria-describedby="followStatus" disabled />
+            <span class="settings-toggle-slider" aria-hidden="true"></span>
+          </label>
+          <small id="followStatus" role="status"></small>
+
           <label class="settings-select">
-            <span>投稿欄の位置</span>
+            <span>投稿欄の位置<small lang="en">Location of the posting field</small></span>
             <select id="composerSideInput">
               <option value="right">右</option>
               <option value="left">左</option>
@@ -109,30 +116,59 @@
           </label>
 
           <label class="settings-toggle">
-            <span>閲覧注意を非表示</span>
+            <span>閲覧注意を非表示<small lang="en">Filter posts with the #NSFW tag</small></span>
             <input id="hideContentWarningsInput" type="checkbox" role="switch" />
             <span class="settings-toggle-slider" aria-hidden="true"></span>
           </label>
 
           <label class="settings-toggle">
-            <span>外部プロフィール画像を読み込む</span>
+            <span>プロフィール画像を読み込む</span>
             <input id="loadExternalProfileImagesInput" type="checkbox" role="switch" aria-describedby="profileImagePrivacy" />
             <span class="settings-toggle-slider" aria-hidden="true"></span>
           </label>
           <small id="profileImagePrivacy">有効にすると、画像の配信元にIPアドレスなどが伝わります。</small>
         </section>
 
-        <section class="settings-section" aria-labelledby="blockSectionTitle">
+        <section class="settings-section" aria-labelledby="umbrellaTitle">
           <div class="settings-section-header">
-            <h3 id="blockSectionTitle">遮断</h3>
-            <button id="btnSaveBlockedPubkeys" type="button">保存</button>
+            <div>
+              <h3 id="umbrellaTitle">傘を差す</h3>
+              <small id="umbrellaDescription" lang="en">Apply the public mute list</small>
+            </div>
+            <label class="settings-toggle">
+              <input id="umbrellaInput" type="checkbox" role="switch" aria-labelledby="umbrellaTitle" aria-describedby="umbrellaDescription muteStatus" disabled />
+              <span class="settings-toggle-slider" aria-hidden="true"></span>
+            </label>
           </div>
+          <small id="muteStatus" role="status"></small>
+          <div id="localFilters">
+            <section class="local-filter" aria-labelledby="ngSectionTitle">
+              <div class="settings-section-header">
+                <h4 id="ngSectionTitle">禁句</h4>
+                <button id="btnSaveNgWords" type="button">保存</button>
+              </div>
 
-          <div id="blockedPubkeyList" class="ng-list"></div>
+              <div id="ngWordList" class="ng-list"></div>
 
-          <div class="ng-add-area">
-            <input id="blockedPubkeyInput" type="text" placeholder="NG公開鍵を追加" aria-label="NG公開鍵" />
-            <button id="btnAddBlockedPubkey" type="button">追加</button>
+              <div class="ng-add-area">
+                <input id="ngWordInput" type="text" placeholder="NGワードを追加" aria-label="NGワード" />
+                <button id="btnAddNgWord" type="button">追加</button>
+              </div>
+            </section>
+
+            <section class="local-filter" aria-labelledby="blockSectionTitle">
+              <div class="settings-section-header">
+                <h4 id="blockSectionTitle">遮断</h4>
+                <button id="btnSaveBlockedPubkeys" type="button">保存</button>
+              </div>
+
+              <div id="blockedPubkeyList" class="ng-list"></div>
+
+              <div class="ng-add-area">
+                <input id="blockedPubkeyInput" type="text" placeholder="NG公開鍵を追加" aria-label="NG公開鍵" />
+                <button id="btnAddBlockedPubkey" type="button">追加</button>
+              </div>
+            </section>
           </div>
         </section>
       </div>

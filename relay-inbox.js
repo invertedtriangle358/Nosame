@@ -15,21 +15,23 @@ export class RelayInbox {
     }
 
     receive(data, socket) {
-        if (typeof data !== "string" || data.length > CONFIG.MAX_RELAY_MESSAGE_BYTES) return;
+        // Report dropped frames without parsing them, so a list cannot be mistaken for empty.
+        if (typeof data !== "string") return;
+        if (data.length > CONFIG.MAX_RELAY_MESSAGE_BYTES) return false;
         const command = /^\s*\[\s*"(OK|EOSE|CLOSED)"/.exec(data.slice(0, 128))?.[1];
         const control = command !== undefined;
         const limit = control ? CONFIG.MAX_RELAY_CONTROL_BYTES : CONFIG.MAX_RELAY_MESSAGE_BYTES;
-        if (data.length > limit) return;
+        if (data.length > limit) return false;
 
         let relay = this.relays.get(socket);
         if (!relay) {
             relay = { frames: [], events: 0, bytes: 0, controls: 0, buckets: {} };
             this.relays.set(socket, relay);
         }
-        if (!this._takeToken(relay, control)) return;
+        if (!this._takeToken(relay, control)) return false;
 
         const bytes = encoder.encode(data).byteLength;
-        if (bytes > limit) return;
+        if (bytes > limit) return false;
 
         if (command === "OK") {
             this.onFrame(data, socket);
@@ -44,7 +46,7 @@ export class RelayInbox {
             if (relay.events >= CONFIG.MAX_RELAY_QUEUED_EVENTS ||
                 this.eventCount >= CONFIG.MAX_QUEUED_RELAY_EVENTS ||
                 relay.bytes + bytes > CONFIG.MAX_RELAY_QUEUED_EVENT_BYTES ||
-                this.eventBytes + bytes > CONFIG.MAX_QUEUED_RELAY_EVENT_BYTES) return;
+                this.eventBytes + bytes > CONFIG.MAX_QUEUED_RELAY_EVENT_BYTES) return false;
             relay.events += 1;
             relay.bytes += bytes;
             this.eventCount += 1;

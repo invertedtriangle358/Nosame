@@ -1,6 +1,12 @@
 import { CONFIG, NOSTR_KINDS, UI_STRINGS } from "./config.js";
 import { EventReference } from "./event-reference.js";
 import { RelayInbox } from "./relay-inbox.js";
+import { extractPublicList } from "./nostr-validator.js";
+
+function isNewer(candidate, current) {
+    return !current || candidate.created_at > current.created_at ||
+        (candidate.created_at === current.created_at && candidate.id < current.id);
+}
 
 export class NostrClient {
     constructor(storage, validator, { now = Date.now } = {}) {
@@ -9,6 +15,13 @@ export class NostrClient {
         this.now = now;
         this.inbox = new RelayInbox((data, ws) => this._processMessage(data, ws));
         this.homeSubscriptions = new WeakMap();
+        this.homeFilters = new Map();
+        this.followPubkeys = new Set();
+        this.listStatus = { follow: "off", mute: "off" };
+        this.listVersions = new Map();
+        this.viewer = storage.getViewerSettings?.() ?? {
+            pubkey: null, timelineMode: "global", umbrellaEnabled: false,
+        };
 
         this.sockets = [];
         this.subId = null;
@@ -37,6 +50,8 @@ export class NostrClient {
         this.onReferencedEventCallback = null;
         this.onMetadataCallback = null;
         this.onStatusCallback = null;
+        this.onHomeReset = null;
+        this.onListStatus = null;
     }
 
     _createSocket(url) {
@@ -49,11 +64,19 @@ export class NostrClient {
 
     _attachSocketListeners(ws) {
         ws.onopen = () => {
+            if (ws._intentionalClose) return;
             console.log("Relay connected:", ws._relayUrl);
             this.reconnectAttempts.delete(ws._relayUrl);
             this._clearReconnectTimer(ws._relayUrl);
             this._notifyStatus();
 
+            // A list started by the first open socket also waits for the other configured relays.
+            for (const [id, sub] of this.oneShotSubscriptionFilters) {
+                if (sub.request.listKind && sub.sockets.has(ws)) {
+                    this._sendOneShot(id, sub.data, ws);
+                }
+            }
+            this._drainOneShotSubscriptionQueue();
             if (this.subId) {
                 this._sendTextSubscription(ws);
             }
@@ -61,8 +84,6 @@ export class NostrClient {
             if (this.profileNotesPubkey) {
                 this._sendProfileNotesSubscription(ws);
             }
-
-            this._drainOneShotSubscriptionQueue();
         };
 
         ws.onclose = () => {
@@ -103,6 +124,8 @@ export class NostrClient {
             new Error(UI_STRINGS.EVENT_ACK_ABORTED)
         );
 
+        this._cancelList("follow");
+        this._cancelList("mute");
         this._requeueOneShotSubscriptions();
         this.inbox.clear();
         this._clearReconnectTimers();
@@ -203,30 +226,158 @@ export class NostrClient {
         return ws?.readyState === WebSocket.OPEN;
     }
 
+    updateViewerSettings(changes) {
+        const previous = this.viewer;
+        const next = this.storage.saveViewerSettings({ ...previous, ...changes });
+        this.viewer = next;
+        const keyChanged = next.pubkey !== previous.pubkey;
+        if (keyChanged) {
+            // Cancel both before freeing any queue slots for the new key.
+            this._cancelList("follow");
+            this._cancelList("mute");
+            this.listVersions.clear();
+        }
+
+        if (next.timelineMode !== previous.timelineMode || (keyChanged && next.timelineMode === "follow")) {
+            this.startSubscription();
+        }
+        if (next.umbrellaEnabled !== previous.umbrellaEnabled || (keyChanged && next.umbrellaEnabled)) {
+            this._refreshMutes();
+        }
+        this._drainOneShotSubscriptionQueue();
+    }
+
+    startSubscriptions() {
+        this.startSubscription();
+        this._refreshMutes();
+    }
+
+    _refreshMutes() {
+        this._cancelList("mute");
+        this.validator.publicMutes = null;
+        if (this.viewer.umbrellaEnabled) this._requestList("mute", NOSTR_KINDS.MUTE_LIST);
+        else this._setListStatus("mute", "off");
+    }
+
     startSubscription() {
-        this.subId = `sub-${Math.random().toString(36).slice(2, 8)}`;
+        this._cancelList("follow");
+        for (const ws of this.sockets) {
+            const previous = this.homeSubscriptions.get(ws);
+            if (!previous || ws.readyState !== WebSocket.OPEN) continue;
+            for (const id of previous.keys()) ws.send(JSON.stringify(["CLOSE", id]));
+        }
+        this.homeSubscriptions = new WeakMap();
+        this.homeFilters.clear();
+        this.subId = null;
         this.seenEventIds.clear();
+        this.followPubkeys.clear();
+        this.onHomeReset?.();
+
+        if (this.viewer.timelineMode === "follow") {
+            this._requestList("follow", NOSTR_KINDS.FOLLOWS);
+        } else {
+            this._setListStatus("follow", "off");
+            this._startHome();
+        }
+    }
+
+    matchesHomeAuthor(pubkey) {
+        return this.viewer.timelineMode === "global" || this.followPubkeys.has(pubkey);
+    }
+
+    _startHome() {
+        const authors = [...this.followPubkeys];
+        const size = CONFIG.FOLLOW_AUTHOR_CHUNK_SIZE;
+        const count = this.viewer.timelineMode === "follow" ? Math.ceil(authors.length / size) : 1;
+        // An empty follow list produces no REQ. Split the original history budget across chunks.
+        for (let i = 0; i < count; i++) {
+            const id = `sub-${++this.profileReqSerial}`;
+            this.subId ??= id;
+            const limit = Math.floor(CONFIG.NOSTR_REQ_LIMIT / count) + (i < CONFIG.NOSTR_REQ_LIMIT % count ? 1 : 0);
+            const filter = { kinds: [NOSTR_KINDS.TEXT, NOSTR_KINDS.REPOST], limit };
+            if (authors.length) filter.authors = authors.slice(i * size, (i + 1) * size);
+            this.homeFilters.set(id, filter);
+        }
         this.sockets.forEach((ws) => this._sendTextSubscription(ws));
     }
 
     _sendTextSubscription(ws) {
         if (ws.readyState !== WebSocket.OPEN) return;
-        const previous = this.homeSubscriptions.get(ws);
-        if (previous && previous.id !== this.subId) {
-            ws.send(JSON.stringify(["CLOSE", previous.id]));
-        }
         const since = Math.max(0, Math.floor(this.now() / 1000) - CONFIG.NOSTR_REQ_SINCE_SECONDS_AGO);
-        this.homeSubscriptions.set(ws, { id: this.subId, since });
+        const active = new Map();
+        this.homeSubscriptions.set(ws, active);
+        for (const [id, filter] of this.homeFilters) {
+            ws.send(JSON.stringify(["REQ", id, { ...filter, since }]));
+            active.set(id, since);
+        }
+    }
 
-        ws.send(JSON.stringify([
-            "REQ",
-            this.subId,
-            {
-                kinds: [NOSTR_KINDS.TEXT, NOSTR_KINDS.REPOST],
-                limit: CONFIG.NOSTR_REQ_LIMIT,
-                since,
-            },
-        ]));
+    _setListStatus(type, status) {
+        this.listStatus[type] = status;
+        this.onListStatus?.(type, status);
+    }
+
+    _requestList(type, listKind) {
+        const key = this.viewer.pubkey;
+        const pendingKey = `${type}:${key}`;
+        if (this.pendingOneShotKeys.has(pendingKey)) return;
+        if (!key || this.pendingOneShotKeys.size >= CONFIG.MAX_PENDING_ONE_SHOT_KEYS ||
+            this.oneShotSubscriptionQueue.length >= CONFIG.MAX_ONE_SHOT_QUEUE_SIZE ||
+            !this.sockets.some((ws) => [WebSocket.OPEN, WebSocket.CONNECTING].includes(ws.readyState))) {
+            this._setListStatus(type, "failed");
+            return;
+        }
+
+        this._setListStatus(type, "loading");
+        const request = { type, keys: [key], priority: true, listKind };
+        // Bound the wait even if no socket ever opens, or all one-shot slots stay busy.
+        request.queueTimer = setTimeout(() => {
+            this._cancelList(type);
+            this._setListStatus(type, "failed");
+        }, CONFIG.ONE_SHOT_SUBSCRIPTION_TIMEOUT_MS);
+        this.pendingOneShotKeys.add(pendingKey);
+        this.oneShotSubscriptionQueue.unshift(request);
+        this._drainOneShotSubscriptionQueue();
+    }
+
+    _cancelList(type) {
+        const index = this.oneShotSubscriptionQueue.findIndex((request) => request.type === type);
+        if (index >= 0) {
+            const [request] = this.oneShotSubscriptionQueue.splice(index, 1);
+            clearTimeout(request.queueTimer);
+            this._releaseOneShotKeys(request, false);
+        }
+        for (const [id, sub] of this.oneShotSubscriptionFilters) {
+            if (sub.request.type !== type) continue;
+            sub.request.cancelled = true;
+            for (const ws of sub.sockets) this._finishOneShotOnSocket(id, ws, true);
+        }
+    }
+
+    _finishList(request) {
+        const { type, best, keys, cancelled } = request;
+        if (cancelled || keys[0] !== this.viewer.pubkey) return;
+        if (request.overLimit) return this._setListStatus(type, "limit");
+        if (!best) {
+            const missing = !request.failed && !request.invalid;
+            return this._setListStatus(type, missing ? "missing" : "failed");
+        }
+
+        // Keep only the revision across toggles so an older relay cannot roll back a list.
+        const previous = this.listVersions.get(type);
+        if (previous && isNewer(previous, best)) return this._setListStatus(type, "failed");
+        const { id, created_at } = best;
+        this.listVersions.set(type, { id, created_at });
+        const list = extractPublicList(best);
+        if (!list) return this._setListStatus(type, "limit");
+
+        if (type === "follow") {
+            this.followPubkeys = list.pubkeys;
+            this._startHome();
+        } else {
+            this.validator.publicMutes = list;
+        }
+        this._setListStatus(type, list.pubkeys.size || list.words.size ? "ready" : "empty");
     }
 
     _isHexPubkey(value) {
@@ -324,6 +475,10 @@ export class NostrClient {
 
     _startOneShotSubscription(request, sockets) {
         const { type, keys, cache, cacheLimit } = request;
+        if (request.listKind) {
+            clearTimeout(request.queueTimer);
+            sockets = [...sockets, ...this.sockets.filter((ws) => ws.readyState === WebSocket.CONNECTING)];
+        }
         const subId = `${type}-${this.profileReqSerial += 1}`;
         const timer = setTimeout(() => {
             const subscription = this.oneShotSubscriptionFilters.get(subId);
@@ -333,18 +488,12 @@ export class NostrClient {
             }
             this._drainOneShotSubscriptionQueue();
         }, CONFIG.ONE_SHOT_SUBSCRIPTION_TIMEOUT_MS);
-        this.oneShotSubscriptionFilters.set(subId, { request, sockets: new Set(sockets), timer });
-
         const data = JSON.stringify(["REQ", subId, this._getOneShotRelayFilter(request)]);
+        this.oneShotSubscriptionFilters.set(subId, { request, sockets: new Set(sockets), timer, data });
+
         let sent = false;
         for (const socket of sockets) {
-            try {
-                socket.send(data);
-                sent = true;
-            } catch (err) {
-                this._finishOneShotOnSocket(subId, socket);
-                console.warn("Failed to send relay subscription:", socket._relayUrl, err);
-            }
+            if (socket.readyState === WebSocket.OPEN && this._sendOneShot(subId, data, socket)) sent = true;
         }
 
         if (sent && cache) {
@@ -353,7 +502,19 @@ export class NostrClient {
         }
     }
 
-    _getOneShotRelayFilter({ type, keys }) {
+    _sendOneShot(subId, data, socket) {
+        try {
+            socket.send(data);
+            return true;
+        } catch (err) {
+            this._finishOneShotOnSocket(subId, socket);
+            console.warn("Failed to send relay subscription:", socket._relayUrl, err);
+            return false;
+        }
+    }
+
+    _getOneShotRelayFilter({ type, keys, listKind }) {
+        if (listKind) return { kinds: [listKind], authors: keys, limit: 1 };
         if (type === "profile") {
             return { kinds: [NOSTR_KINDS.METADATA], authors: keys, limit: keys.length };
         }
@@ -367,6 +528,7 @@ export class NostrClient {
         const subscription = this.oneShotSubscriptionFilters.get(subId);
         if (!subscription?.sockets.delete(socket)) return false;
         if (completed) subscription.completed = true;
+        else if (subscription.request.listKind) subscription.request.failed = true;
 
         if (sendClose && socket.readyState === WebSocket.OPEN) {
             try {
@@ -381,6 +543,7 @@ export class NostrClient {
         clearTimeout(subscription.timer);
         this.oneShotSubscriptionFilters.delete(subId);
         this._releaseOneShotKeys(subscription.request, !subscription.completed);
+        if (subscription.request.listKind) this._finishList(subscription.request);
         return true;
     }
 
@@ -525,16 +688,18 @@ export class NostrClient {
 
     _isKnownEventSubscription(subId, ws) {
         if (typeof subId !== "string") return false;
-        if (subId === this.subId) return true;
+        if (this.homeSubscriptions.get(ws)?.has(subId)) return true;
         if (subId === this.activeProfileNotesSubId) return true;
         return this.oneShotSubscriptionFilters.get(subId)?.sockets.has(ws) ?? false;
     }
 
     _isExpectedEventForSubscription(subId, event, ws) {
         const isNote = event.kind === NOSTR_KINDS.TEXT || event.kind === NOSTR_KINDS.REPOST;
-        if (subId === this.subId) {
-            const subscription = this.homeSubscriptions.get(ws);
-            return isNote && subscription?.id === subId && event.created_at >= subscription.since;
+        const filter = this.homeFilters.get(subId);
+        if (filter) {
+            const since = this.homeSubscriptions.get(ws)?.get(subId);
+            return isNote && since !== undefined && event.created_at >= since &&
+                (!filter.authors || filter.authors.includes(event.pubkey));
         }
 
         if (
@@ -549,6 +714,9 @@ export class NostrClient {
 
         const request = this.oneShotSubscriptionFilters.get(subId)?.request;
         if (!request) return false;
+        if (request.listKind) {
+            return event.kind === request.listKind && event.pubkey === request.keys[0];
+        }
 
         if (request.type === "profile") {
             return (
@@ -681,7 +849,11 @@ export class NostrClient {
     
     _handleMessage(ev, ws) {
         if (!ws || ws._intentionalClose || !this.sockets.includes(ws)) return;
-        this.inbox.receive(ev.data, ws);
+        if (this.inbox.receive(ev.data, ws) === false) {
+            const id = /^\s*\[\s*"EVENT"\s*,\s*"((?:follow|mute)-\d+)"/.exec(ev.data.slice(0, 128))?.[1];
+            const sub = this.oneShotSubscriptionFilters.get(id);
+            if (sub?.request.listKind && sub.sockets.has(ws)) sub.request.overLimit = true;
+        }
     }
 
     _processMessage(data, ws) {
@@ -703,9 +875,7 @@ export class NostrClient {
             }
 
             if (type === "EOSE" || type === "CLOSED") {
-                if (type === "CLOSED" && this.homeSubscriptions.get(ws)?.id === subId) {
-                    this.homeSubscriptions.delete(ws);
-                }
+                if (type === "CLOSED") this.homeSubscriptions.get(ws)?.delete(subId);
                 if (this._finishOneShotOnSocket(subId, ws, type === "EOSE", type === "EOSE")) {
                     this._drainOneShotSubscriptionQueue();
                 }
@@ -714,7 +884,22 @@ export class NostrClient {
 
             if (type !== "EVENT") return;
             if (!this._isKnownEventSubscription(subId, ws)) return;
-            const seen = subId === this.subId ? this.seenEventIds :
+            const request = this.oneShotSubscriptionFilters.get(subId)?.request;
+            if (request?.listKind) {
+                if (!event || !this._isExpectedEventForSubscription(subId, event, ws)) return;
+                const onLimit = () => { request.overLimit = true; };
+                if (!this.validator.isEventShapeValid(event, onLimit) ||
+                    !this.validator.isEventAuthentic(event, { shapeChecked: true })) {
+                    request.invalid = true;
+                    return;
+                }
+                if (isNewer(event, request.best)) request.best = event;
+                return;
+            }
+
+            if (event?.kind === NOSTR_KINDS.FOLLOWS || event?.kind === NOSTR_KINDS.MUTE_LIST) return;
+            const isHome = this.homeFilters.has(subId);
+            const seen = isHome ? this.seenEventIds :
                 subId === this.activeProfileNotesSubId ? this.seenProfileEventIds : null;
             // An ID already authenticated for this view cannot displace a displayed event.
             // Other subscriptions still require their own filter and exact-payload authentication.
@@ -724,7 +909,7 @@ export class NostrClient {
             if (this.validator.isPubkeyBlocked(event.pubkey)) return;
             event._relayUrl = ws._relayUrl ?? "";
 
-            const requestType = this.oneShotSubscriptionFilters.get(subId)?.request.type;
+            const requestType = request?.type;
             if (requestType === "profile") {
                 this.onMetadataCallback?.(event);
                 return;
@@ -737,7 +922,6 @@ export class NostrClient {
             }
 
             if (seen) {
-                const isHome = subId === this.subId;
                 seen.add(event.id);
                 this._trimCacheMap(seen, isHome ? CONFIG.MAX_SEEN_TIMELINE_EVENT_IDS : CONFIG.MAX_SEEN_PROFILE_EVENT_IDS);
                 (isHome ? this.onEventCallback : this.onProfileEventCallback)?.(event);
@@ -857,6 +1041,11 @@ export class NostrClient {
         return signed;
     }
 
+    _checkSigner(pubkey) {
+        const registered = this.viewer.pubkey;
+        if (registered && registered !== pubkey) throw new Error(UI_STRINGS.SIGNER_MISMATCH);
+    }
+
     async _getSigner() {
         const signer = window.nostr;
         if (typeof signer?.getPublicKey !== "function" || typeof signer.signEvent !== "function") {
@@ -866,6 +1055,7 @@ export class NostrClient {
         if (!this._isHexPubkey(pubkey) || pubkey !== pubkey.toLowerCase()) {
             throw new Error(UI_STRINGS.INVALID_SIGNED_EVENT);
         }
+        this._checkSigner(pubkey);
         if (this.validator.isPubkeyBlocked(pubkey)) throw new Error(UI_STRINGS.BLOCKED_PUBKEY);
         return { signer, pubkey };
     }
@@ -889,6 +1079,8 @@ export class NostrClient {
 
         const signed = { ...expected, id, sig };
         if (!this.validator.isEventAuthentic(signed)) throw new Error(UI_STRINGS.INVALID_SIGNED_EVENT);
+        // The registration may have changed while the extension was open.
+        this._checkSigner(pubkey);
         await this._broadcast(signed);
         return signed;
     }
