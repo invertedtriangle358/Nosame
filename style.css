@@ -609,8 +609,7 @@ body.is-resizing-composer {
 }
 
 .settings-section button:disabled,
-.settings-toggle input:disabled + span,
-.timeline-mode input:disabled + span {
+.settings-toggle input:disabled + span {
     cursor: not-allowed;
     opacity: 0.55;
 }
@@ -624,52 +623,11 @@ body.is-resizing-composer {
     display: none;
 }
 
-.timeline-mode {
-    min-width: 0;
-    padding: 0;
-    margin: 0;
-    border: none;
-}
-
-.timeline-mode legend {
-    padding: 0;
-}
-
-.timeline-mode small {
+.settings-section small[lang="en"] {
     display: block;
-    margin: 2px 0 8px;
+    margin-top: 2px;
 }
 
-.timeline-mode div {
-    display: flex;
-    border: 1px solid var(--c-border);
-    border-radius: var(--radius-m);
-}
-
-.timeline-mode label {
-    position: relative;
-    flex: 1;
-    cursor: pointer;
-}
-
-.timeline-mode input {
-    position: absolute;
-    opacity: 0;
-}
-
-.timeline-mode span {
-    display: block;
-    padding: 7px 0;
-    text-align: center;
-    font-size: 0.95rem;
-    border-radius: var(--radius-s);
-}
-
-.timeline-mode input:checked + span {
-    background: var(--c-btn-blue);
-}
-
-.timeline-mode input:focus-visible + span,
 .settings-toggle input:focus-visible + span {
     outline: 2px solid var(--c-white);
     outline-offset: 3px;
@@ -713,6 +671,19 @@ body.is-resizing-composer {
     align-items: center;
     justify-content: space-between;
     gap: 12px;
+}
+
+@media (max-width: 370px) {
+    .settings-panel-inner,
+    .settings-section {
+        padding-inline: 10px;
+    }
+
+    .settings-select,
+    .settings-toggle {
+        gap: 8px;
+        font-size: 0.9375rem;
+    }
 }
 
 .settings-select select {

@@ -100,17 +100,15 @@
             <h3 id="displaySectionTitle">表示</h3>
           </div>
 
-          <fieldset class="timeline-mode">
-            <legend>この公開鍵の雨を眺める<small lang="en">Show the follow timeline</small></legend>
-            <div>
-              <label><input id="globalInput" name="timelineMode" type="radio" value="global" checked /><span>グローバル</span></label>
-              <label><input id="followInput" name="timelineMode" type="radio" value="follow" disabled /><span>フォロー</span></label>
-            </div>
-          </fieldset>
+          <label class="settings-toggle">
+            <span>この公開鍵の雨を眺める<small lang="en">Show the follow timeline</small></span>
+            <input id="followInput" type="checkbox" role="switch" aria-describedby="followStatus" disabled />
+            <span class="settings-toggle-slider" aria-hidden="true"></span>
+          </label>
           <small id="followStatus" role="status"></small>
 
           <label class="settings-select">
-            <span>投稿欄の位置</span>
+            <span>投稿欄の位置<small lang="en">Location of the posting field</small></span>
             <select id="composerSideInput">
               <option value="right">右</option>
               <option value="left">左</option>
@@ -118,13 +116,13 @@
           </label>
 
           <label class="settings-toggle">
-            <span>閲覧注意を非表示</span>
+            <span>閲覧注意を非表示<small lang="en">Filter posts with the #NSFW tag</small></span>
             <input id="hideContentWarningsInput" type="checkbox" role="switch" />
             <span class="settings-toggle-slider" aria-hidden="true"></span>
           </label>
 
           <label class="settings-toggle">
-            <span>外部プロフィール画像を読み込む</span>
+            <span>プロフィール画像を読み込む</span>
             <input id="loadExternalProfileImagesInput" type="checkbox" role="switch" aria-describedby="profileImagePrivacy" />
             <span class="settings-toggle-slider" aria-hidden="true"></span>
           </label>
@@ -133,9 +131,12 @@
 
         <section class="settings-section" aria-labelledby="umbrellaTitle">
           <div class="settings-section-header">
-            <h3 id="umbrellaTitle">傘をさす</h3>
+            <div>
+              <h3 id="umbrellaTitle">傘をさす</h3>
+              <small id="umbrellaDescription" lang="en">Apply the public mute list</small>
+            </div>
             <label class="settings-toggle">
-              <input id="umbrellaInput" type="checkbox" role="switch" aria-labelledby="umbrellaTitle" aria-describedby="muteStatus" disabled />
+              <input id="umbrellaInput" type="checkbox" role="switch" aria-labelledby="umbrellaTitle" aria-describedby="umbrellaDescription muteStatus" disabled />
               <span class="settings-toggle-slider" aria-hidden="true"></span>
             </label>
           </div>

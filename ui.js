@@ -34,9 +34,9 @@ export class SettingsUIHandler {
         inputs.publicKey?.addEventListener("keydown", (event) => {
             if (event.key === "Enter" && !event.isComposing) this._registerPublicKey(inputs.publicKey.value);
         });
-        for (const radio of [inputs.global, inputs.follow]) {
-            radio?.addEventListener("change", () => this._updateViewer({ timelineMode: radio.value }));
-        }
+        inputs.follow?.addEventListener("change", () => {
+            this._updateViewer({ timelineMode: inputs.follow.checked ? "follow" : "global" });
+        });
         inputs.umbrella?.addEventListener("change", () => this._updateViewer({ umbrellaEnabled: inputs.umbrella.checked }));
 
         btn.addRelay?.addEventListener("click", () => this._addRelay());
@@ -105,7 +105,6 @@ export class SettingsUIHandler {
         buttons.removePublicKey.disabled = !pubkey;
         status.publicKey.textContent = pubkey ? `登録済み　${NostrCodec.formatShortNpub(pubkey).short}` : "";
         inputs.follow.disabled = inputs.umbrella.disabled = !pubkey;
-        inputs.global.checked = timelineMode === "global";
         inputs.follow.checked = timelineMode === "follow";
         inputs.umbrella.checked = umbrellaEnabled;
         lists.localFilters.hidden = umbrellaEnabled;
@@ -436,7 +435,6 @@ export class UIManager {
             inputs: {
                 compose: $("compose"),
                 publicKey: $("publicKeyInput"),
-                global: $("globalInput"),
                 follow: $("followInput"),
                 umbrella: $("umbrellaInput"),
                 relay: $("relayInput"),

@@ -66,8 +66,8 @@ function settings(t, client, storage) {
     globalThis.window = {};
     t.after(() => Object.assign(globalThis, original));
     const dom = {
-        inputs: { publicKey: {}, global: {}, follow: {}, umbrella: {} },
-        buttons: { removePublicKey: {} },
+        inputs: { publicKey: new EventTarget(), follow: new EventTarget(), umbrella: new EventTarget() },
+        buttons: { removePublicKey: new EventTarget() },
         lists: { localFilters: {} },
         status: { publicKey: {}, follow: {}, mute: {} },
     };
@@ -113,6 +113,29 @@ test("optional npub/hex registration and removal preserve migrated local setting
     assert.deepEqual(storage.getRelays(), ["wss://example.invalid"]);
     assert.deepEqual(storage.getUserNgWords(), ["禁句"]);
     assert.deepEqual(storage.getBlockedPubkeys(), [bob]);
+});
+
+test("the follow switch defaults to global, persists both modes and resets on key removal", (t) => {
+    const { storage, client, update, ws } = setup(t);
+    const { handler, dom } = settings(t, client, storage);
+    handler.setupListeners();
+    const { follow } = dom.inputs;
+    assert.equal(follow.checked, false);
+    handler._registerPublicKey(owner);
+    assert.equal(follow.checked, false);
+    follow.checked = true;
+    follow.dispatchEvent(new Event("change"));
+    assert.equal(storage.getViewerSettings().timelineMode, "follow");
+    assert.equal(ws.requests(3).length, 1);
+    follow.checked = false;
+    follow.dispatchEvent(new Event("change"));
+    assert.equal(storage.getViewerSettings().timelineMode, "global");
+    assert.equal(ws.requests(1).at(-1)[2].authors, undefined);
+    update({ timelineMode: "follow" });
+    assert.equal(follow.checked, true);
+    update({ pubkey: null });
+    assert.equal(follow.checked, false);
+    assert.equal(follow.disabled, true);
 });
 
 test("NIP-07 lookup never signs, handles rejection, and cannot overwrite a later manual edit", async (t) => {
