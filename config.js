@@ -99,8 +99,8 @@ export const UI_STRINGS = {
     },
     MUTE_STATUS: {
         loading: "傘を開いています……\nLoading the public mute list...",
-        ready: "傘をさしています\nApplying the public mute list.",
-        empty: "傘をさしています\nApplying the public mute list.\n対象の公開タグはありません。",
+        ready: "傘を差しています\nApplying the public mute list.",
+        empty: "傘を差しています\nApplying the public mute list.\n対象の公開タグはありません。",
         failed: "ミュートリストを取得できませんでした。\nFailed to load the public mute list.",
         limit: "ミュートリストを取得できませんでした。\nFailed to load the public mute list.\n受信またはリストの上限を超えています。",
     },

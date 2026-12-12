@@ -623,6 +623,10 @@ body.is-resizing-composer {
     display: none;
 }
 
+.settings-section small:not([role="status"]) {
+    color: #e6e6e6;
+}
+
 .settings-section small[lang="en"] {
     display: block;
     margin-top: 2px;
