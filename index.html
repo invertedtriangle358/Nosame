@@ -27,6 +27,26 @@
       <path d="m22 15-3 3-3-3" />
       <path d="M11 6h6a2 2 0 0 1 2 2v10" />
     </symbol>
+    <symbol id="control-corner" viewBox="0 0 72 72">
+      <path d="M2 .75H71.25V70Z" />
+    </symbol>
+    <symbol id="control-menu" viewBox="0 0 24 24">
+      <path d="M4 5h16" />
+      <path d="M4 12h16" />
+      <path d="M4 19h16" />
+    </symbol>
+    <symbol id="control-close" viewBox="0 0 24 24">
+      <path d="M18 6 6 18" />
+      <path d="m6 6 12 12" />
+    </symbol>
+    <symbol id="control-arrow-left" viewBox="0 0 24 24">
+      <path d="m12 19-7-7 7-7" />
+      <path d="M19 12H5" />
+    </symbol>
+    <symbol id="control-arrow-right" viewBox="0 0 24 24">
+      <path d="M5 12h14" />
+      <path d="m12 5 7 7-7 7" />
+    </symbol>
   </svg>
 
   <div id="menuBackdrop" class="menu-backdrop" aria-hidden="true"></div>
@@ -37,18 +57,19 @@
         野雨<rt>-Nosame-</rt>
       </ruby>
     </h1>
-    <div class="header-actions">
-      <button
-        id="btnMenu"
-        class="menu-toggle"
-        type="button"
-        aria-label="設定を開く"
-        aria-expanded="false"
-        aria-controls="settingsPanel"
-      >
-        三
-      </button>
-    </div>
+    <button
+      id="btnMenu"
+      class="corner-button menu-toggle"
+      type="button"
+      aria-label="設定を開く"
+      aria-expanded="false"
+      aria-controls="settingsPanel"
+    >
+      <svg viewBox="0 0 72 72" aria-hidden="true" focusable="false">
+        <use class="corner-frame" href="#control-corner" />
+        <use class="control-icon" href="#control-menu" x="37" y="4" width="28" height="28" />
+      </svg>
+    </button>
   </header>
 
   <main id="appMain">
@@ -64,7 +85,12 @@
             <p class="settings-kicker">Customize</p>
             <h2 id="settingsPanelTitle" tabindex="-1">設定</h2>
           </div>
-          <button id="btnCloseMenu" class="settings-close" type="button" aria-label="設定を閉じる">×</button>
+          <button id="btnCloseMenu" class="corner-button settings-close" type="button" aria-label="設定を閉じる">
+            <svg viewBox="0 0 72 72" aria-hidden="true" focusable="false">
+              <use class="corner-frame" href="#control-corner" />
+              <use class="control-icon" href="#control-close" x="37" y="4" width="28" height="28" />
+            </svg>
+          </button>
         </div>
 
         <section class="settings-section" aria-labelledby="publicKeyTitle">
@@ -189,8 +215,16 @@
 
     <section class="timeline-wrap">
       <div class="timeline-controls">
-        <button id="scrollLeft" type="button" aria-label="左へスクロール">←</button>
-        <button id="scrollRight" type="button" aria-label="右へスクロール">→</button>
+        <button id="scrollLeft" type="button" aria-label="左へスクロール">
+          <svg class="control-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+            <use href="#control-arrow-left" />
+          </svg>
+        </button>
+        <button id="scrollRight" type="button" aria-label="右へスクロール">
+          <svg class="control-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+            <use href="#control-arrow-right" />
+          </svg>
+        </button>
       </div>
       <div id="timeline" class="vertical-timeline empty" aria-live="polite"></div>
     </section>
