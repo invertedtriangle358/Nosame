@@ -157,7 +157,12 @@ export class NostrCodec {
         const trimmed = value.trim();
         if (!trimmed) throw new Error("Empty value.");
 
-        if (trimmed.toLowerCase().startsWith("npub1")) return this.fromNpub(trimmed);
+        if (/^npub1/i.test(trimmed)) {
+            if (trimmed.length !== 63 || (trimmed !== trimmed.toLowerCase() && trimmed !== trimmed.toUpperCase())) {
+                throw new Error("Invalid npub.");
+            }
+            return this.fromNpub(trimmed);
+        }
         if (this.isHexPubkey(trimmed)) return trimmed.toLowerCase();
         throw new Error("Unsupported pubkey.");
     }

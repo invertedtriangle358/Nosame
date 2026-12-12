@@ -16,10 +16,28 @@ export class SettingsUIHandler {
         this.storage = storage;
         this.client = client;
         this.ui = ui;
+        this.keyRequest = 0;
     }
 
     setupListeners() {
         const btn = this.dom.buttons;
+
+        const inputs = this.dom.inputs;
+        btn.savePublicKey?.addEventListener("click", () => this._registerPublicKey(inputs.publicKey.value));
+        btn.getPublicKey?.addEventListener("click", () => this._getPublicKey());
+        btn.removePublicKey?.addEventListener("click", () => {
+            this.keyRequest++;
+            this._updateViewer({ pubkey: null });
+            inputs.publicKey.focus();
+        });
+        inputs.publicKey?.addEventListener("input", () => { this.keyRequest++; });
+        inputs.publicKey?.addEventListener("keydown", (event) => {
+            if (event.key === "Enter" && !event.isComposing) this._registerPublicKey(inputs.publicKey.value);
+        });
+        for (const radio of [inputs.global, inputs.follow]) {
+            radio?.addEventListener("change", () => this._updateViewer({ timelineMode: radio.value }));
+        }
+        inputs.umbrella?.addEventListener("change", () => this._updateViewer({ umbrellaEnabled: inputs.umbrella.checked }));
 
         btn.addRelay?.addEventListener("click", () => this._addRelay());
         btn.saveRelays?.addEventListener("click", () => this._saveRelays());
@@ -41,6 +59,59 @@ export class SettingsUIHandler {
             this.storage.saveLoadExternalProfileImages(e.target.checked);
             this.ui.refreshProfilePicture();
         });
+    }
+
+    async _getPublicKey() {
+        if (typeof window.nostr?.getPublicKey !== "function") {
+            alert(UI_STRINGS.NIP07_REQUIRED);
+            return;
+        }
+        const request = ++this.keyRequest;
+        try {
+            const key = await window.nostr.getPublicKey();
+            if (request === this.keyRequest) this._registerPublicKey(key);
+        } catch {
+            if (request === this.keyRequest) alert(UI_STRINGS.PUBLIC_KEY_FAILED);
+        }
+    }
+
+    _registerPublicKey(value) {
+        this.keyRequest++;
+        let pubkey;
+        try {
+            pubkey = NostrCodec.normalizePubkey(value);
+        } catch {
+            this.syncViewer({ resetInput: true });
+            alert(UI_STRINGS.INVALID_PUBKEY);
+            return;
+        }
+        this._updateViewer({ pubkey });
+    }
+
+    _updateViewer(changes) {
+        try {
+            this.client.updateViewerSettings(changes);
+        } catch {
+            alert(UI_STRINGS.SETTINGS_SAVE_FAILED);
+        }
+        this.syncViewer({ resetInput: Object.hasOwn(changes, "pubkey") });
+    }
+
+    syncViewer({ resetInput = false } = {}) {
+        const { pubkey, timelineMode, umbrellaEnabled } = this.client.viewer;
+        const { follow, mute } = this.client.listStatus;
+        const { inputs, buttons, lists, status } = this.dom;
+        if (resetInput) inputs.publicKey.value = pubkey ? NostrCodec.toNpub(pubkey) : "";
+        buttons.removePublicKey.disabled = !pubkey;
+        status.publicKey.textContent = pubkey ? `登録済み　${NostrCodec.formatShortNpub(pubkey).short}` : "";
+        inputs.follow.disabled = inputs.umbrella.disabled = !pubkey;
+        inputs.global.checked = timelineMode === "global";
+        inputs.follow.checked = timelineMode === "follow";
+        inputs.umbrella.checked = umbrellaEnabled;
+        lists.localFilters.hidden = umbrellaEnabled;
+        status.follow.textContent = UI_STRINGS.FOLLOW_STATUS[follow] ?? "";
+        status.mute.textContent = umbrellaEnabled
+            ? UI_STRINGS.MUTE_STATUS[mute] ?? UI_STRINGS.MUTE_STATUS.failed : "";
     }
 
     syncContentWarningToggle() {
@@ -238,7 +309,7 @@ export class SettingsUIHandler {
         alert(UI_STRINGS.SAVE_RELAY_SUCCESS);
         this.ui.toggleSettingsPanel(false);
         this.client.connect();
-        this.client.startSubscription();
+        this.client.startSubscriptions();
     }
 
     _addNgWord() {
@@ -324,6 +395,7 @@ export class UIManager {
         this.settingsHandler = new SettingsUIHandler(this.dom, this.storage, this.client, this);
 
         this.settingsHandler.syncComposerSide();
+        this.settingsHandler.syncViewer({ resetInput: true });
         this._setupListeners();
         this.settingsHandler.updateRelayList();
         this.settingsHandler.updateNgList();
@@ -349,6 +421,9 @@ export class UIManager {
                 clearCompose: $("btnClearCompose"),
                 openMenu: $("btnMenu"),
                 closeMenu: $("btnCloseMenu"),
+                savePublicKey: $("btnSavePublicKey"),
+                getPublicKey: $("btnGetPublicKey"),
+                removePublicKey: $("btnRemovePublicKey"),
                 addRelay: $("btnAddRelay"),
                 saveRelays: $("btnSaveRelays"),
                 addNg: $("btnAddNgWord"),
@@ -360,6 +435,10 @@ export class UIManager {
             },
             inputs: {
                 compose: $("compose"),
+                publicKey: $("publicKeyInput"),
+                global: $("globalInput"),
+                follow: $("followInput"),
+                umbrella: $("umbrellaInput"),
                 relay: $("relayInput"),
                 ng: $("ngWordInput"),
                 blockedPubkey: $("blockedPubkeyInput"),
@@ -368,9 +447,15 @@ export class UIManager {
                 loadExternalProfileImages: $("loadExternalProfileImagesInput"),
             },
             lists: {
+                localFilters: $("localFilters"),
                 relays: $("relayList"),
                 ngWords: $("ngWordList"),
                 blockedPubkeys: $("blockedPubkeyList"),
+            },
+            status: {
+                publicKey: $("publicKeyStatus"),
+                follow: $("followStatus"),
+                mute: $("muteStatus"),
             },
             counters: {
                 char: $("charCount"),
@@ -395,6 +480,7 @@ export class UIManager {
             this.settingsHandler.updateBlockedPubkeyList();
             this.settingsHandler.syncContentWarningToggle();
             this.settingsHandler.syncProfileImageToggle();
+            this.settingsHandler.syncViewer({ resetInput: true });
             this.settingsHandler.syncComposerSide();
         });
 
@@ -488,8 +574,21 @@ export class UIManager {
         });
 
         document.addEventListener("keydown", (e) => {
-            if (e.key === "Escape") {
-                this.toggleSettingsPanel(false);
+            const panel = this.dom.panels.settings;
+            if (panel.inert) return;
+            if (e.key === "Escape") this.toggleSettingsPanel(false);
+            if (e.key === "Tab") {
+                const controls = [...panel.querySelectorAll("button:enabled, input:enabled, select:enabled")]
+                    .filter((control) => !control.closest("[hidden]"));
+                const first = controls[0];
+                const last = controls.at(-1);
+                if (e.shiftKey && document.activeElement === first) {
+                    e.preventDefault();
+                    last.focus();
+                } else if (!e.shiftKey && document.activeElement === last) {
+                    e.preventDefault();
+                    first.focus();
+                }
             }
         });
 
@@ -581,12 +680,24 @@ export class UIManager {
         const button = this.dom.buttons.openMenu;
         if (!panel || !backdrop) return;
 
+        for (const background of document.querySelectorAll("header, main > :not(#settingsPanel)")) {
+            background.inert = open;
+        }
+        if (!open) {
+            this.settingsHandler.keyRequest++;
+            button?.focus();
+        }
+        panel.inert = !open;
         panel.classList.toggle("is-open", open);
         backdrop.classList.toggle("is-open", open);
         panel.setAttribute("aria-hidden", String(!open));
         backdrop.setAttribute("aria-hidden", String(!open));
         button?.setAttribute("aria-expanded", String(open));
         document.body.style.overflow = open ? "hidden" : "";
+        if (open) {
+            panel.querySelector(".settings-panel-inner").scrollTop = 0;
+            this.dom.buttons.closeMenu.focus({ preventScroll: true });
+        }
     }
 
     async _handlePublish() {
@@ -668,6 +779,16 @@ export class UIManager {
         }
     }
 
+    resetHome() {
+        // Make room for older follow notes even when the previous home cache was full.
+        this.eventBuffer = this.eventBuffer.filter((item) => item.profile);
+        this.events = this.events.filter((event) =>
+            !this.timelineEventIds.has(event.id) || event.pubkey === this.profilePubkey ||
+            (this.threadRootId && this._isEventInThread(event, this.threadRootId)));
+        this.timelineEventIds.clear();
+        if (!this.threadRootId && this.dom.timeline) this.dom.timeline.innerHTML = "";
+    }
+
     bufferEvent(event, { profile = false } = {}) {
         if (this.eventBuffer.length >= CONFIG.MAX_EVENT_BUFFER_SIZE) this.eventBuffer.shift();
         this.eventBuffer.push({ event, profile });
@@ -700,9 +821,15 @@ export class UIManager {
         const timelineState = this._captureScrollState(timelineView);
 
         batch.sort((a, b) => this._compareEvents(a.event, b.event));
-        for (const { event, profile } of batch) {
-            if (profile) this.renderProfileEvent(event);
-            else this.renderEvent(event);
+        // A quote or an empty repost may sort before its target in the same verified batch.
+        this.batchEvents = new Map(batch.map(({ event }) => [event.id, event]));
+        try {
+            for (const { event, profile } of batch) {
+                if (profile) this.renderProfileEvent(event);
+                else this.renderEvent(event);
+            }
+        } finally {
+            this.batchEvents = null;
         }
         this._restoreScrollState(timelineView, timelineState);
         if (redraw) this.rerenderTimelines({ preserveScroll: true });
@@ -744,11 +871,13 @@ export class UIManager {
         if (!ev?.id) return;
 
         if (!this._storeEvent(ev)) return;
-        this.timelineEventIds.add(ev.id);
+        const home = this.client.matchesHomeAuthor(ev.pubkey);
+        if (home) this.timelineEventIds.add(ev.id);
 
         if (this._shouldHideEvent(ev)) return;
-        if (this.threadRootId && !this._isEventInThread(ev, this.threadRootId)) return;
-        this._renderEventInto(this.dom.timeline, ev);
+        if (this.threadRootId ? this._isEventInThread(ev, this.threadRootId) : home) {
+            this._renderEventInto(this.dom.timeline, ev);
+        }
 
         if (this.profilePubkey && ev.pubkey === this.profilePubkey) {
             this._renderProfileEvent(ev);
@@ -875,6 +1004,7 @@ export class UIManager {
     _isMutedEvent(event) {
         const { validator } = this.client;
         return Boolean(
+            validator?.isPubliclyMuted?.(event) ||
             validator?.isPubkeyBlocked(event.pubkey) ||
             (event.kind === NOSTR_KINDS.TEXT && validator?.isContentInvalid(event.content))
         );
@@ -1094,7 +1224,8 @@ export class UIManager {
 
     _findKnownEvent(id) {
         if (!id) return null;
-        return this.events.find((event) => event.id === id) ?? this.referencedEvents.get(id) ?? null;
+        return this.events.find((event) => event.id === id) ?? this.referencedEvents.get(id) ??
+            this.batchEvents?.get(id) ?? null;
     }
 
     _getAllKnownEvents() {
@@ -1165,7 +1296,7 @@ export class UIManager {
         }
 
         const [ref] = EventReference.getQuoteReferences(event);
-        const embedded = ref ? this.events.find((item) => item.id === ref.id) ?? this.referencedEvents.get(ref.id) ?? null : null;
+        const embedded = this._findKnownEvent(ref?.id);
         return embedded && !this._shouldHideEmbeddedEvent(embedded) ? embedded : null;
     }
 

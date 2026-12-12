@@ -35,9 +35,19 @@ window.addEventListener("DOMContentLoaded", async () => {
     
     client.onStatusCallback = () => ui.settingsHandler.updateRelayList();
 
+    client.onHomeReset = () => ui.resetHome();
+    let appliedMutes = null;
+    client.onListStatus = () => {
+        ui.settingsHandler.syncViewer();
+        if (appliedMutes !== validator.publicMutes) {
+            appliedMutes = validator.publicMutes;
+            ui.rerenderTimelines({ preserveScroll: true });
+        }
+    };
+
     // ステップ5：Nostr 通信開始
     client.connect();
-    client.startSubscription();
+    client.startSubscriptions();
 
     // ステップ6：初期スクロール位置設定
     setTimeout(() => {
