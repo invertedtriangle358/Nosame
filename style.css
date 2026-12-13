@@ -1001,6 +1001,30 @@ body.is-resizing-composer {
     margin-left: 5px;
 }
 
+/* 引用は本文と同じ向きに並べ、収まりきらない部分だけ横に送れるようにする。 */
+.note:has(> .note-reading) {
+    max-width: 560px;
+}
+
+.note-reading {
+    display: flex;
+    flex-direction: column;
+    flex: 1;
+    min-width: 0;
+    overflow-x: auto;
+    overflow-y: hidden;
+    gap: 6px;
+}
+
+.note .note-reading > * {
+    flex: none;
+    overflow: visible;
+}
+
+.reference-status {
+    font-size: 0.85em;
+}
+
 .reply-context {
     margin-top: 8px;
     padding: 8px;

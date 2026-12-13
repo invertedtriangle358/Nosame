@@ -413,3 +413,73 @@ test("V-09 only authentic kind 1 targets can be embedded or resolved for kind 6"
     assert.deepEqual(delivered, [valid.id, empty.id]);
     await assert.rejects(client.sendRepost(otherKind), /有効なテキスト投稿/);
 });
+
+test("reactions to inline reposts and originals share one verified target and ACK", async (t) => {
+    const { client, socket } = harness(t);
+    const original = signed({ content: "元の雨" }, otherKey);
+    const tags = [["e", original.id], ["p", original.pubkey]];
+    const repost = signed({ kind: 6, tags, content: JSON.stringify(original) });
+    const oldWindow = globalThis.window;
+    let signs = 0;
+    globalThis.window = { nostr: {
+        getPublicKey: async () => author,
+        signEvent: async (event) => { signs++; return finalizeEvent(event, signerKey); },
+    } };
+    t.after(() => { globalThis.window = oldWindow; });
+
+    for (const invalid of [
+        signed({ kind: 6, tags, content: "" }),
+        signed({ kind: 6, tags, content: JSON.stringify({ ...original, content: "改変" }) }),
+        signed({ kind: 6, tags: [tags[0], ["p", author]], content: repost.content }),
+        { ...repost, sig: "0".repeat(128) },
+    ]) await assert.rejects(client.sendReaction(invalid), /リアクション先/);
+    assert.equal(signs, 0);
+
+    const operation = client.sendReaction(repost);
+    assert.equal(client.sendReaction(original), operation);
+    await setImmediate();
+    const [[type, event]] = socket.sent;
+    assert.equal(type, "EVENT");
+    assert.equal(event.kind, 7);
+    assert.deepEqual(event.tags, tags);
+    assert.equal(client.reactedEventIds.size, 0);
+    feed(client, socket, "OK", event.id, true, "");
+    await operation;
+    assert.deepEqual([...client.reactedEventIds], [original.id]);
+    await client.sendReaction(repost);
+    await client.sendReaction(original);
+    assert.equal(signs, 1);
+    assert.equal(socket.sent.length, 1);
+});
+
+test("new reposts contain no snapshot, including protected notes and old embedded reposts", async (t) => {
+    const { client, sockets: [first, second] } = harness(t, 2);
+    const oldWindow = globalThis.window;
+    globalThis.window = { nostr: {
+        getPublicKey: async () => author,
+        signEvent: async (event) => finalizeEvent(event, signerKey),
+    } };
+    t.after(() => { globalThis.window = oldWindow; });
+    for (const tags of [[], [["-"]]]) {
+        const original = signed({ tags, content: "複製しない本文" }, otherKey);
+        const legacy = signed({
+            kind: 6,
+            tags: [["e", original.id, second._relayUrl], ["p", original.pubkey]],
+            content: JSON.stringify({ ...original, _relayUrl: "wss://untrusted.invalid" }),
+        });
+        const target = client.getRepostTarget(legacy);
+        const operation = client.sendRepost(target);
+        await setImmediate();
+        const [type, event] = first.sent.at(-1);
+        assert.equal(type, "EVENT");
+        assert.equal(event.kind, 6);
+        assert.equal(event.content, "");
+        assert.deepEqual(event.tags, legacy.tags);
+        assert.ok(!JSON.stringify(event).includes(original.content));
+        assert.ok(!JSON.stringify(event).includes(original.sig));
+        feed(client, second, "OK", event.id, true, "");
+        const repost = await operation;
+        assert.equal(repost._relayUrl, second._relayUrl);
+        assert.equal(client.getRepostTarget(repost, original)?.id, original.id);
+    }
+});

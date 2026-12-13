@@ -101,14 +101,14 @@ export class EventReference {
         return references;
     }
 
-    static stripFromText(text) {
+    static stripFromText(text, ids = null) {
         return String(text ?? "")
             .replace(
                 this._createPattern(),
-                (candidate) =>
-                    this.decode(candidate)
-                        ? ""
-                        : candidate
+                (candidate) => {
+                    const ref = this.decode(candidate);
+                    return ref && (!ids || ids.has(ref.id)) ? "" : candidate;
+                }
             )
             .trim();
     }
@@ -349,10 +349,8 @@ export class EventReference {
                 );
             });
 
-        if (
-            event?.kind ===
-            NOSTR_KINDS.REPOST
-        ) {
+        if (references.length >= maxReferences) return references;
+        if (event?.kind === NOSTR_KINDS.REPOST) {
             this.getEventTagReferences(event)
                 .forEach((reference) => {
                     this.addUnique(
@@ -362,11 +360,8 @@ export class EventReference {
                     );
                 });
         } else {
-            this.extractFromText(
-                event?.content ?? "",
-                maxReferences -
-                    references.length
-            ).forEach((reference) => {
+            // Text often repeats a q tag. Count the limit after merging unique IDs.
+            this.extractFromText(event?.content ?? "", maxReferences).forEach((reference) => {
                 this.addUnique(
                     references,
                     reference,

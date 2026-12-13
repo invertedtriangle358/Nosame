@@ -113,30 +113,17 @@ export class EventValidator {
         return true;
     }
 
-    isContentInvalid(text) {
-    if (!text) return false;
-    if (!this.isContentSizeAllowed(text)) {
-        return true;
+    isContentInvalid(text, { preview = false } = {}) {
+        if (!text) return false;
+        if (!this.isContentSizeAllowed(text)) return true;
+
+        const visibleText = EventReference.stripFromText(text);
+        if (!preview && visibleText.length > CONFIG.MAX_POST_LENGTH) return true;
+
+        // Apply filters to the whole note, including text beyond the preview.
+        const lower = visibleText.toLowerCase();
+        return this.storage.getAllNgWords().some((ng) => lower.includes(ng.toLowerCase()));
     }
-
-    const visibleText =
-        EventReference.stripFromText(text);
-
-    if (
-        visibleText.length >
-        CONFIG.MAX_POST_LENGTH
-    ) {
-        return true;
-    }
-
-    const lower = visibleText.toLowerCase();
-
-    return this.storage
-        .getAllNgWords()
-        .some((ng) =>
-            lower.includes(ng.toLowerCase())
-        );
-}
 
     isPubliclyMuted(event) {
         if (!this.publicMutes) return false;
