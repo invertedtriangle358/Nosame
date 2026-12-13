@@ -4,7 +4,7 @@
   <meta charset="utf-8" />
   <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; font-src 'self'; img-src 'self' https:; connect-src wss:; object-src 'none'; base-uri 'none'; form-action 'none';" />
   <meta name="referrer" content="no-referrer" />
-  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, interactive-widget=resizes-content" />
   <title>野雨 - Nosame -</title>
   <link rel="stylesheet" href="style.css" />
 </head>
@@ -26,6 +26,11 @@
       <path d="M13 18H7a2 2 0 0 1-2-2V6" />
       <path d="m22 15-3 3-3-3" />
       <path d="M11 6h6a2 2 0 0 1 2 2v10" />
+    </symbol>
+    <symbol id="note-icon-key" viewBox="0 0 24 24">
+      <path d="m2 21 9.6-9.6" />
+      <path d="m7.5 15.5 2.3 2.3a1 1 0 0 1 0 1.4l-2.1 2.1a1 1 0 0 1-1.4 0L4 19" />
+      <circle cx="15.5" cy="7.5" r="5.5" />
     </symbol>
     <symbol id="control-corner" viewBox="0 0 72 72">
       <path d="M2 .75H71.25V70Z" />
@@ -213,19 +218,20 @@
       </div>
     </aside>
 
+    <footer class="timeline-controls">
+      <button id="scrollLeft" type="button" aria-label="左へスクロール">
+        <svg class="control-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+          <use href="#control-arrow-left" />
+        </svg>
+      </button>
+      <button id="scrollRight" type="button" aria-label="右へスクロール">
+        <svg class="control-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+          <use href="#control-arrow-right" />
+        </svg>
+      </button>
+    </footer>
+
     <section class="timeline-wrap">
-      <div class="timeline-controls">
-        <button id="scrollLeft" type="button" aria-label="左へスクロール">
-          <svg class="control-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
-            <use href="#control-arrow-left" />
-          </svg>
-        </button>
-        <button id="scrollRight" type="button" aria-label="右へスクロール">
-          <svg class="control-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
-            <use href="#control-arrow-right" />
-          </svg>
-        </button>
-      </div>
       <div id="timeline" class="vertical-timeline empty" aria-live="polite"></div>
     </section>
 
@@ -254,7 +260,6 @@
 </section>
   </main>
 
-  <footer></footer>
   <script type="module" src="main.js"></script>
 </body>
 </html>

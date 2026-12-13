@@ -591,3 +591,63 @@ test("settings focus stays inside the panel, skips hidden filters, and returns t
     assert.equal(panel.inert, true);
     assert.equal(background.inert, false);
 });
+
+test("resizing a vertical timeline keeps the latest edge or the card being read as text reflows", (t) => {
+    const ui = new UIManager({}, {}, {});
+    let resize, scroll;
+    const previousObserver = globalThis.ResizeObserver;
+    const previousCSS = globalThis.CSS;
+    t.after(() => {
+        if (previousObserver) globalThis.ResizeObserver = previousObserver;
+        else delete globalThis.ResizeObserver;
+        if (previousCSS) globalThis.CSS = previousCSS;
+        else delete globalThis.CSS;
+    });
+    globalThis.ResizeObserver = class {
+        constructor(callback) { resize = callback; }
+        observe(target) { assert.equal(target, view); }
+    };
+    globalThis.CSS = { escape: (value) => value };
+
+    const widths = [150, 120, 180, 160, 200];
+    const view = {
+        clientWidth: 300, clientHeight: 600,
+        get scrollWidth() { return widths.reduce((sum, width) => sum + width); },
+        get scrollLeft() { return this.left; },
+        set scrollLeft(value) { this.left = Math.min(value, this.scrollWidth - this.clientWidth); },
+        getBoundingClientRect: () => ({ left: 80 }),
+        addEventListener(type, fn) { if (type === "scroll") scroll = fn; },
+        querySelector(selector) {
+            return this.children.find((card) => selector === `[data-id="${card.dataset.id}"]`);
+        },
+        children: widths.map((_, i) => ({
+            dataset: { id: String(i) },
+            getBoundingClientRect() {
+                const left = widths.slice(0, i).reduce((sum, w) => sum + w, 80 - view.scrollLeft);
+                return { left, right: left + widths[i] };
+            },
+        })),
+    };
+    ui._observeTimelineResize(view);
+    resize();
+    assert.equal(view.scrollLeft, 510);
+    view.clientHeight = 400;
+    widths[0] += 100;
+    resize();
+    assert.equal(view.scrollLeft, 610);
+
+    view.scrollLeft = 285;
+    scroll();
+    const before = view.children[1].getBoundingClientRect().left;
+    view.clientHeight = 650;
+    widths[0] -= 160;
+    scroll(); // A browser may adjust the scroll offset before reporting the resize.
+    resize();
+    assert.equal(view.children[1].getBoundingClientRect().left, before);
+
+    view.clientWidth = 0;
+    resize();
+    view.clientWidth = 350;
+    resize();
+    assert.equal(view.scrollLeft, view.scrollWidth - view.clientWidth);
+});

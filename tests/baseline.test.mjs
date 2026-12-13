@@ -471,3 +471,20 @@ test("composer side defaults to right, switches immediately and restores from st
     data.set("composerSide", JSON.stringify("invalid"));
     assert.equal(new StorageManager(adapter).getComposerSide(), "right");
 });
+
+test("earthquake headings keep their symbols and spacing, including the legacy spelling", () => {
+    const ui = new UIManager({}, {}, {});
+    for (const heading of ["▽ 地震情報", "◤◢◤ 緊急地震速報", "▽地震情報", "▽　地震情報", "◤◢◤　緊急地震速報"]) {
+        assert.equal(ui._formatContent("前文 " + heading + " 本文"),
+            `前文 <span class="alert-eew">${heading}</span> 本文`);
+    }
+});
+
+test("only marked headings are highlighted and the surrounding post stays escaped", () => {
+    const ui = new UIManager({}, {}, {});
+    assert.equal(ui._formatContent("<b>▽ 地震情報</b>\n◤◢◤ 緊急地震速報 & 続報"),
+        '&lt;b&gt;<span class="alert-eew">▽ 地震情報</span>&lt;/b&gt;<br>' +
+        '<span class="alert-eew">◤◢◤ 緊急地震速報</span> &amp; 続報');
+    assert.equal(ui._formatContent("地震情報と緊急地震速報\n▽\n地震情報"),
+        "地震情報と緊急地震速報<br>▽<br>地震情報");
+});

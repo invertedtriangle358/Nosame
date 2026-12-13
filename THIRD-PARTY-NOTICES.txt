@@ -1,4 +1,4 @@
-Icons from Lucide (star, reply, quote, repeat-2, menu, x, arrow-left, arrow-right).
+Icons from Lucide (star, reply, quote, repeat-2, key, menu, x, arrow-left, arrow-right).
 Source: https://github.com/lucide-icons/lucide/tree/main/icons
 
 ISC License
@@ -19,7 +19,7 @@ OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
 
 ---
 
-The Lucide icons x, arrow-left and arrow-right are derived from Feather.
+The Lucide icons key, x, arrow-left and arrow-right are derived from Feather.
 
 The MIT License (MIT)
 
