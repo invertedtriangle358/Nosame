@@ -30,6 +30,10 @@
 }
 
 body {
+    display: flex;
+    flex-direction: column;
+    height: 100vh;
+    height: 100dvh;
     margin: 0;
     background: var(--c-bg-main);
     font-family: "Sawarabi Mincho", serif;
@@ -57,6 +61,8 @@ h1 {
 ============================== */
 header {
     position: relative;
+    flex: none;
+    min-height: 90px;
     display: flex;
     align-items: flex-start;
     justify-content: space-between;
@@ -123,10 +129,6 @@ header {
         align-items: center;
     }
 
-    .timeline-controls {
-        display: none;
-    }
-
     .settings-panel-inner {
         padding-bottom: 56px;
     }
@@ -136,17 +138,22 @@ header {
    メインレイアウト
 ============================== */
 main {
-    display: flex;
-    flex-direction: row-reverse;
-    height: 650px;
-    overflow: hidden;
+    display: grid;
+    flex: 1;
+    min-height: 0;
+    grid-template:
+        "feed composer" minmax(180px, 1fr)
+        "controls controls" auto / minmax(0, 1fr) auto;
 }
 
 main[data-composer-side="left"] {
-    flex-direction: row;
+    grid-template-columns: auto minmax(0, 1fr);
+    grid-template-areas:
+        "composer feed"
+        "controls controls";
 }
 
-main:has(> #profilePage[aria-hidden="false"]) > .timeline-wrap {
+main:has(> #profilePage[aria-hidden="false"]) > :is(.timeline-wrap, .timeline-controls) {
     display: none;
 }
 
@@ -154,17 +161,15 @@ main:has(> #profilePage[aria-hidden="false"]) > .timeline-wrap {
    サイドバー
 ============================== */
 .sidebar {
+    grid-area: composer;
     position: relative;
-    margin: 10px;
+    margin: 7px 10px;
     width: 60px;
     min-width: 60px;
-    max-width: 320px;
-    flex: 0 0 auto;
-    flex-shrink: 0;
-    background: var(--c-bg-main);
+    max-width: min(320px, 60vw);
     display: flex;
     flex-direction: column;
-    padding: 8px;
+    padding-inline: 4px;
 }
 
 .composer-resize-handle {
@@ -196,6 +201,7 @@ body.is-resizing-composer {
 
 .sidebar-header {
     display: flex;
+    align-items: center;
     flex-direction: column;
     gap: 6px;
 }
@@ -228,29 +234,45 @@ body.is-resizing-composer {
 
 /* 投稿欄 */
 .composer {
-    position: relative;
+    display: flex;
+    flex-direction: column;
     flex: 1;
+    min-height: 0;
     margin-top: 12px;
-}
-
-.composer textarea {
-    width: 100%;
-    height: 508px;
-    resize: none;
-    writing-mode: vertical-rl;
-    text-orientation: mixed;
-    font-size: 16px;
-    line-height: 1.6;
-    padding: 12px 8px 8px;
+    background: var(--c-white);
+    border: 1px solid var(--c-accent-dark);
     border-radius: var(--radius-xl);
 }
 
+.composer:focus-within {
+    outline: 2px solid var(--c-btn-blue);
+    outline-offset: 2px;
+}
+
+.composer textarea {
+    flex: 1;
+    min-height: 0;
+    width: 100%;
+    resize: none;
+    writing-mode: vertical-rl;
+    text-orientation: mixed;
+    font-family: inherit;
+    font-size: 18px;
+    line-height: 1.5;
+    padding: 12px 10px 4px;
+    border: 0;
+    outline: none;
+    background: transparent;
+    border-radius: inherit;
+}
+
 #charCount {
-    position: absolute;
-    right: 8px;
-    bottom: 8px;
-    font-size: 8px;
-    color: #666;
+    padding-block: 4px 6px;
+    font: 12px/1.4 Arial, sans-serif;
+    word-spacing: -0.15em;
+    text-align: center;
+    font-variant-numeric: tabular-nums;
+    color: #555;
     pointer-events: none;
 }
 
@@ -258,15 +280,17 @@ body.is-resizing-composer {
    タイムライン
 ============================== */
 .timeline-wrap {
-    flex: 1;
+    grid-area: feed;
     display: flex;
     flex-direction: column;
-    background: var( --c-bg-main);
+    background: var(--c-bg-main);
     overflow: hidden;
 }
 
 .vertical-timeline {
+    container-type: size;
     flex: 1;
+    min-height: 0;
     display: flex;
     flex-direction: row;
     gap: 14px;
@@ -276,13 +300,43 @@ body.is-resizing-composer {
 }
 
 .timeline-controls {
-    position: fixed;
-    bottom: 16px;
-    left: 50%;
-    transform: translateX(-50%);
+    grid-area: controls;
     display: flex;
-    gap: 150px;
-    z-index: 100;
+    justify-content: center;
+    gap: min(150px, 40vw);
+    padding: 8px 0 max(16px, env(safe-area-inset-bottom));
+}
+
+/* 横向きでは投稿・消去を横に並べ、縦書きの入力領域を確保する。 */
+@media (max-height: 430px) {
+    header {
+        padding-block: 0;
+    }
+
+    h1 {
+        margin-block: 4px;
+    }
+
+    .sidebar {
+        min-width: 106px;
+    }
+
+    .sidebar-header {
+        flex-direction: row;
+        justify-content: center;
+    }
+
+    .sidebar-header button {
+        padding: 6px 4px;
+    }
+
+    .composer {
+        margin-top: 6px;
+    }
+
+    .timeline-controls {
+        padding-block: 4px max(8px, env(safe-area-inset-bottom));
+    }
 }
 
 .timeline-controls button {
@@ -312,7 +366,7 @@ body.is-resizing-composer {
     flex-direction: column;
     writing-mode: vertical-rl;
     text-orientation: mixed;
-    height: 630px;
+    height: 100%;
     width: auto;
     min-width: 100px;
     max-width: 320px;
@@ -332,7 +386,9 @@ body.is-resizing-composer {
     padding: 2px;
     color: var(--c-white);
     word-break: break-word;
-    overflow: hidden;
+    /* 改行が多くカードの幅を超えた本文も横に送って読めるようにする。 */
+    overflow-x: auto;
+    overflow-y: hidden;
 }
 
 .note-opens-thread {
@@ -363,6 +419,7 @@ body.is-resizing-composer {
 
 .note .meta {
     display: flex;
+    flex-wrap: wrap;
     gap: 8px;
     font-size: 0.9em;
     align-items: center;
@@ -374,6 +431,10 @@ body.is-resizing-composer {
 }
 
 .note .meta .author-link {
+    max-height: 100%;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+    overflow: hidden;
     border: none;
     padding: 4px 6px;
     border-radius: var(--radius-m);
@@ -388,11 +449,21 @@ body.is-resizing-composer {
 }
 
 .note .meta .pubkey {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    padding: 0;
+    border: 0;
+    background: transparent;
+    writing-mode: inherit;
+    font: inherit;
+    white-space: nowrap;
     color: #1d357f;
     cursor: copy;
 }
 
 .note .meta .time {
+    white-space: nowrap;
     color: #eef3ff;
 }
 
@@ -410,6 +481,31 @@ body.is-resizing-composer {
     gap: 6px;
     margin: 12px 4px 0;
     writing-mode: horizontal-tb;
+}
+
+/* 縦書きの行数が増えるときは、横に広げて本文を収める。 */
+@container (max-height: 380px) {
+    .note {
+        max-width: 560px;
+        padding: 6px 10px;
+    }
+
+    .note-actions {
+        margin-top: 0;
+        gap: 4px;
+    }
+}
+
+@container (max-height: 210px) {
+    .note .meta {
+        font-size: 12px;
+    }
+
+    .note-actions {
+        display: grid;
+        grid-template-columns: auto auto;
+        align-content: start;
+    }
 }
 
 .note-actions button {
@@ -444,6 +540,7 @@ body.is-resizing-composer {
     pointer-events: none;
 }
 
+.note .pubkey:focus-visible,
 .note-actions button:focus-visible,
 .timeline-controls button:focus-visible {
     outline: 2px solid var(--c-white);
@@ -942,23 +1039,18 @@ body.is-resizing-composer {
 
 .profile-page {
     display: none;
-    flex: 1;
-    padding: 20px 18px 24px;
-    background: #5d98ba;
-    overflow: hidden;
-    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-    align-items: stretch;
-    gap: 20px;
+    grid-area: feed;
+    min-height: 0;
     min-width: 0;
-    min-height: calc(100vh - 130px);
+    padding: 20px 18px 24px;
+    gap: 20px;
+    overflow: hidden;
 }
 
 .profile-page[aria-hidden="false"] {
     display: grid;
     grid-template-columns: minmax(540px, 0.9fr) minmax(0, 1.1fr);
-    align-items: stretch;
-    gap: 20px;
-    min-height: calc(100vh - 130px);
+    grid-template-rows: minmax(0, 1fr);
 }
 
 .profile-info {
@@ -970,8 +1062,8 @@ body.is-resizing-composer {
         "bio bio";
     gap:12px 20px;
     margin-top:-20px;
-    align-items:start;
-    overflow: hidden;
+    align-items: start;
+    overflow-y: auto;
 }
 
 .profile-heading {
@@ -1019,6 +1111,11 @@ body.is-resizing-composer {
     object-fit: cover;
 }
 
+.profile-icon-fallback:not([hidden]) {
+    display: grid;
+    place-items: center;
+}
+
 .profile-bio {
     grid-area: bio;
     max-width: none;
@@ -1048,10 +1145,6 @@ body.is-resizing-composer {
     padding-left: 0;
 }
 
-.profile-timeline .note {
-    height: 600px;
-}
-
 .profile-pubkey {
     grid-area: pubkey;
     color: #5a6480;
@@ -1061,22 +1154,14 @@ body.is-resizing-composer {
     padding: 4px 10px;
 }
 
-/* ==============================
-   フッター
-============================== */
-footer {
-    height: 30px;
-    padding: 16px;
-    text-align: center;
-    background: var(--c-bg-main);
-}
-
 @media (max-width: 768px) {
     .note-actions button {
         width: 44px;
         height: 44px;
     }
+}
 
+@media (max-width: 920px), (max-height: 480px) {
     .profile-page[aria-hidden="false"] {
         display: flex;
         flex-direction: column;
@@ -1084,31 +1169,30 @@ footer {
         padding: 10px;
         overflow-y: auto;
         min-height: 0;
-}
+    }
 
     .profile-info {
+        flex: none;
         display: flex;
         flex-direction: column;
         align-items: flex-start;
-        overflow:visible;
+        overflow: visible;
         gap: 8px;
         margin-top: 0;
         min-height: 0;
         width: 100%;
-}
+    }
 
     .profile-heading {
         display: flex;
         align-items: flex-start;
         justify-content: flex-start;
         gap: 10px;
-        width: 100%;
-}
+        width: min(246px, 100%);
+    }
 
     .profile-name {
-        flex: 0 0 90px;
-        max-width: 90px;
-        overflow: hidden;
+        flex: 0 1 90px;
         grid-area: auto;
         margin: 0;
         font-size: 24px;
@@ -1117,61 +1201,58 @@ footer {
         max-height: 110px;
         max-width: 90px;
         overflow: hidden;
-}
+    }
 
     .profile-icon-shell {
         grid-area: auto;
         width: 96px;
         height: 96px;
-        flex: 0 0 72px;
+        flex: none;
         margin-top: 0;
-        margin-left: 50px;
+        margin-left: auto;
         transform: none;
-}
+    }
 
     .profile-icon-large,
     .profile-icon-fallback {
         width: 96px;
         height: 96px;
-}
+    }
 
     .profile-bio {
         grid-area: auto;
-        width: min(260px, 78vw);
+        width: min(260px, 100%);
         height: 96px;
         padding: 10px;
         margin-top: 0;
         line-height: 1.55;
         font-size: 0.9rem;
         align-self: flex-start;
-}
+    }
 
     .profile-pubkey {
         grid-area: auto;
-        width: min(260px, 78vw);
+        width: min(260px, 100%);
         font-size: 0.72rem;
         margin: 0;
         padding: 0;
-}
+    }
 
     .profile-timeline {
-        display: flex;
-        flex-direction: row;
-        align-items: stretch;
+        flex: 1 0 320px;
         gap: 6px;
         width: 100%;
-        overflow-x: auto;
-        overflow-y: hidden;
         padding: 10px 0 8px;
+    }
 }
 
-    .profile-timeline .note {
-        flex: 0 0 auto;
-        width: fit-content;
-        max-width: 300px;
-        height: 360px;
-        min-height: 360px;
-        max-height: 360px;
-        writing-mode: vertical-rl;
-}
+@media (min-width: 640px) and (max-height: 480px) {
+    .profile-page[aria-hidden="false"] {
+        display: grid;
+        grid-template-columns: min(42%, 260px) minmax(0, 1fr);
+    }
+
+    .profile-info {
+        overflow-y: auto;
+    }
 }

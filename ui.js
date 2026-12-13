@@ -527,6 +527,8 @@ export class UIManager {
 
         this.settingsHandler.setupListeners();
         this._setupComposerResize();
+        this._observeTimelineResize(this.dom.timeline);
+        this._observeTimelineResize(this.dom.profileTimeline);
 
         btn.scrollLeft?.addEventListener("click", () => {
             this._getActiveTimeline()?.scrollBy({ left: -300, behavior: "smooth" });
@@ -631,6 +633,27 @@ export class UIManager {
             window.addEventListener("pointerup", onUp);
             window.addEventListener("pointercancel", onUp);
         });
+    }
+
+    _observeTimelineResize(view) {
+        if (!view) return;
+
+        // 高さが変わると縦書きの折り返しで各カードの幅も変わる。
+        let position = { atRight: true };
+        let width, height;
+        view.addEventListener("scroll", () => {
+            // リサイズ直後の自動スクロールで変更前の位置を上書きしない。
+            if (view.clientWidth === width && view.clientHeight === height) {
+                position = this._captureCardScroll(view);
+            }
+        }, { passive: true });
+
+        new ResizeObserver(() => {
+            width = view.clientWidth;
+            height = view.clientHeight;
+            if (width && height) this._restoreCardScroll(view, position);
+            else position = { atRight: true };
+        }).observe(view);
     }
 
     _getActiveTimeline() {
@@ -947,21 +970,26 @@ export class UIManager {
         restore();
     }
 
-    _captureProfileScroll(view) {
+    _captureCardScroll(view) {
         const { scrollLeft = 0, scrollWidth = 0, clientWidth = 0 } = view;
         if (scrollLeft >= scrollWidth - clientWidth - 10) return { atRight: true };
 
         const viewportLeft = view.getBoundingClientRect().left;
-        for (const card of view.children) {
-            const rect = card.getBoundingClientRect();
-            if (rect.right > viewportLeft) {
-                return { scrollLeft, cardId: card.dataset.id, offset: rect.left - viewportLeft };
-            }
+        // 左端に見えるカードを二分探索し、スクロール中の全件走査を避ける。
+        const cards = view.children;
+        let lo = 0, hi = cards.length;
+        while (lo < hi) {
+            const mid = Math.floor((lo + hi) / 2);
+            if (cards[mid].getBoundingClientRect().right <= viewportLeft) lo = mid + 1;
+            else hi = mid;
         }
-        return { scrollLeft };
+        const card = cards[lo];
+        if (!card) return { scrollLeft };
+        const offset = card.getBoundingClientRect().left - viewportLeft;
+        return { scrollLeft, cardId: card.dataset.id, offset };
     }
 
-    _restoreProfileScroll(view, state) {
+    _restoreCardScroll(view, state) {
         if (state.atRight) {
             view.scrollLeft = view.scrollWidth ?? 0;
             return;
@@ -980,23 +1008,23 @@ export class UIManager {
         const view = this.dom.profileTimeline;
         if (!view) return;
 
-        const scrollState = this._captureProfileScroll(view);
+        const scrollState = this._captureCardScroll(view);
         this._renderEventInto(view, event);
-        this._restoreProfileScroll(view, scrollState);
+        this._restoreCardScroll(view, scrollState);
     }
 
     _renderProfileTimeline(events, { openAtLatest = false } = {}) {
         const view = this.dom.profileTimeline;
         if (!view) return;
 
-        const scrollState = openAtLatest ? { atRight: true } : this._captureProfileScroll(view);
+        const scrollState = openAtLatest ? { atRight: true } : this._captureCardScroll(view);
         view.innerHTML = "";
         if (this.profilePubkey) {
             events
                 .filter((event) => event.pubkey === this.profilePubkey)
                 .forEach((event) => this._renderEventInto(view, event));
         }
-        this._restoreProfileScroll(view, scrollState);
+        this._restoreCardScroll(view, scrollState);
     }
 
     _isMutedEvent(event) {
@@ -1050,6 +1078,7 @@ export class UIManager {
             this.client.requestEvents(requestedRefs.map((ref) => ref.id));
         }
         const content = this._formatContent(this._getDisplayContent(ev), { stripReferences: Boolean(embeddedEvent) });
+        const shortPubkey = this._escape(this._formatNpub(ev.pubkey ?? "").short);
         const body = threadTarget
             ? `<button class="content note-thread-trigger" type="button" title="会話を表示">${content}</button>`
             : `<div class="content">${content}</div>`;
@@ -1059,7 +1088,10 @@ export class UIManager {
             ${embeddedEvent ? this._renderEmbeddedEvent(embeddedEvent) : ""}
             <div class="meta">
                 <button class="author author-link" type="button">${this._escape(profile.displayName)}</button>
-                <span class="pubkey">🔑${this._escape(this._formatNpub(ev.pubkey ?? "").short)}</span>
+                <button class="pubkey" type="button" title="公開鍵をコピー" aria-label="公開鍵をコピー ${shortPubkey}">
+                    <svg class="control-icon" viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" focusable="false"><use href="#note-icon-key"></use></svg>
+                    ${shortPubkey}
+                </button>
                 <span class="time">${this._escape(this._formatTimestamp(ev.created_at))}</span>
             </div>
             <div class="note-actions">
