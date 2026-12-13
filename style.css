@@ -462,6 +462,10 @@ body.is-resizing-composer {
     cursor: copy;
 }
 
+.note .pubkey svg {
+    color: #ffca38;
+}
+
 .note .meta .time {
     white-space: nowrap;
     color: #eef3ff;
