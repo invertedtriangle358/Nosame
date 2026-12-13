@@ -1535,9 +1535,9 @@ export class UIManager {
 
         return safe
             .replace(
-                /▽地震情報/g,
-                '<span class="alert-eew">▽地震情報</span>'
+                /▽[ \u3000]*地震情報|◤◢◤[ \u3000]+緊急地震速報/g,
+                '<span class="alert-eew">$&</span>'
             )
             .replace(/\n/g, "<br>");
-        }
+    }
 }

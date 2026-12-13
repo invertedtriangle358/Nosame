@@ -412,7 +412,7 @@ body.is-resizing-composer {
     outline-offset: 2px;
 }
 
-.note .content .alert-eew {
+.note .alert-eew {
     color: #df4d4f;
     font-weight: 700;
 }
