@@ -48,6 +48,7 @@ export class NostrClient {
         this.onEventCallback = null;
         this.onProfileEventCallback = null;
         this.onReferencedEventCallback = null;
+        this.onReferencesSettled = null;
         this.onMetadataCallback = null;
         this.onStatusCallback = null;
         this.onHomeReset = null;
@@ -552,6 +553,7 @@ export class NostrClient {
             this.pendingOneShotKeys.delete(`${request.type}:${key}`);
             if (clearCache) request.cache?.delete(key);
         }
+        if (request.type === "refs") this.onReferencesSettled?.();
     }
 
     requestProfileNotes(pubkey) {
@@ -583,6 +585,11 @@ export class NostrClient {
         this.profileNotesSubId = null;
         this.activeProfileNotesSubId = null;
         this.seenProfileEventIds.clear();
+    }
+
+    isReferencePending(id) {
+        return this.pendingOneShotKeys.has(`refs:${id}`) &&
+            this.sockets.some((ws) => ws.readyState === WebSocket.OPEN || ws.readyState === WebSocket.CONNECTING);
     }
 
     requestEvents(ids, { priority = false } = {}) {
@@ -636,54 +643,27 @@ export class NostrClient {
         if (target?.kind !== NOSTR_KINDS.TEXT || target.id !== targetId) return null;
         const authorTag = event.tags.find((tag) => tag[0] === "p");
         if (authorTag && authorTag[1] !== target.pubkey) return null;
-        return this.validator.isEventAuthentic(target) ? target : null;
+        if (!this.validator.isEventAuthentic(target)) return null;
+        if (target !== knownTarget) {
+            // Only trust local transport metadata, never an extra field in embedded JSON.
+            const hint = event.tags.find((tag) => tag[0] === "e" && tag[1] === targetId)?.[2];
+            target._relayUrl = (knownTarget?.id === targetId && knownTarget._relayUrl) ||
+                this.sockets.find((ws) => ws._relayUrl === hint)?._relayUrl || event._relayUrl || "";
+        }
+        return target;
     }
 
-    _isTextEventAllowed(event) {
-        return event.kind === NOSTR_KINDS.TEXT && !this.validator.isContentInvalid(event.content);
+    _isTextEventAllowed(event, preview) {
+        return event.kind === NOSTR_KINDS.TEXT && !this.validator.isContentInvalid(event.content, { preview });
     }
 
-    _isRepostEventAllowed(event) {
-        if (
-            event.kind !== NOSTR_KINDS.REPOST
-        ) {
-            return false;
-        }
+    _isRepostEventAllowed(event, preview) {
+        if (event.kind !== NOSTR_KINDS.REPOST || !EventReference.getRepostTargetId(event)) return false;
+        if (!event.content.trim()) return true;
 
-        if (
-            !EventReference.getRepostTargetId(event)
-        ) {
-            return false;
-        }
-
-        const content = String(
-            event.content ?? ""
-        ).trim();
-
-        if (!content) return true;
-
-        const reposted = this.getRepostTarget(event);
-
-        if (!reposted) return false;
-
-        if (
-            this.validator.isPubkeyBlocked(
-                reposted.pubkey
-            )
-        ) {
-            return false;
-        }
-
-        if (
-            reposted.kind === NOSTR_KINDS.TEXT &&
-            this.validator.isContentInvalid(
-                reposted.content
-            )
-        ) {
-            return false;
-        }
-
-        return true;
+        const target = this.getRepostTarget(event);
+        return Boolean(target && !this.validator.isPubkeyBlocked(target.pubkey) &&
+            this._isTextEventAllowed(target, preview));
     }
 
     _isKnownEventSubscription(subId, ws) {
@@ -915,7 +895,8 @@ export class NostrClient {
                 return;
             }
 
-            if (!this._isTextEventAllowed(event) && !this._isRepostEventAllowed(event)) return;
+            const preview = requestType === "refs";
+            if (!this._isTextEventAllowed(event, preview) && !this._isRepostEventAllowed(event, preview)) return;
             if (requestType === "refs" || requestType === "thread") {
                 this.onReferencedEventCallback?.(event);
                 return;
@@ -972,17 +953,22 @@ export class NostrClient {
     }
 
     sendReaction(target) {
-    const targetId = String(target?.id ?? "").toLowerCase();
+        // Never sign a reaction to a wrapper or to an unverified e/p hint.
+        if (target?.kind === NOSTR_KINDS.REPOST) {
+            target = this.validator.isEventAuthentic(target) ? this.getRepostTarget(target) : null;
+        }
+        if (target?.kind !== NOSTR_KINDS.TEXT || !this.validator.isEventAuthentic(target)) {
+            return Promise.reject(new Error(UI_STRINGS.INVALID_REACTION_TARGET));
+        }
+        const targetId = target.id;
+        if (this.reactedEventIds.has(targetId)) return;
 
-    if (!/^[0-9a-f]{64}$/.test(targetId)) return;
-    if (this.reactedEventIds.has(targetId)) return;
-
-    return this._runSingleFlight(
-        this.pendingReactionSends,
-        targetId,
-        () => this._sendReaction(target, targetId)
-    );
-}
+        return this._runSingleFlight(
+            this.pendingReactionSends,
+            targetId,
+            () => this._sendReaction(target, targetId)
+        );
+    }
 
     async _sendReaction(target, targetId) {
         const { signer, pubkey } = await this._getSigner();
@@ -1022,14 +1008,14 @@ export class NostrClient {
         }
 
         const { signer, pubkey } = await this._getSigner();
+        const relayUrl = target._relayUrl ||
+            this.sockets.find((ws) => ws.readyState === WebSocket.OPEN)?._relayUrl || "";
         const event = {
             kind: NOSTR_KINDS.REPOST,
-            content: JSON.stringify(
-                this._toRepostContentEvent(target)
-            ),
+            content: "",
             created_at: Math.floor(this.now() / 1000),
             tags: [
-                ["e", targetId, target._relayUrl ?? ""],
+                ["e", targetId, relayUrl],
                 ["p", target.pubkey ?? ""],
             ],
             pubkey,
@@ -1081,7 +1067,8 @@ export class NostrClient {
         if (!this.validator.isEventAuthentic(signed)) throw new Error(UI_STRINGS.INVALID_SIGNED_EVENT);
         // The registration may have changed while the extension was open.
         this._checkSigner(pubkey);
-        await this._broadcast(signed);
+        const ack = await this._broadcast(signed);
+        if (ack?.relayUrl) signed._relayUrl = ack.relayUrl;
         return signed;
     }
 
@@ -1115,18 +1102,6 @@ export class NostrClient {
         return tracked;
     }
     
-    _toRepostContentEvent(event) {
-        return {
-            id: event.id,
-            pubkey: event.pubkey,
-            created_at: event.created_at,
-            kind: event.kind,
-            tags: Array.isArray(event.tags) ? event.tags : [],
-            content: event.content ?? "",
-            sig: event.sig,
-        };
-    }
-
     _broadcast(event) {
         const eventId = String(event?.id ?? "").toLowerCase();
 

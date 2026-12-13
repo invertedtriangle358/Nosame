@@ -28,12 +28,17 @@ window.addEventListener("DOMContentLoaded", async () => {
         ui.storeReferencedEvent(event);
     }; 
     
+    client.onReferencesSettled = () => ui.bufferReferenceStatus();
+
     client.onMetadataCallback = (event) => {
         const profile = profiles.upsertMetadata(event);
         if (profile) ui.bufferProfileRefresh(profile.pubkey);
     };
     
-    client.onStatusCallback = () => ui.settingsHandler.updateRelayList();
+    client.onStatusCallback = () => {
+        ui.settingsHandler.updateRelayList();
+        ui.bufferReferenceStatus();
+    };
 
     client.onHomeReset = () => ui.resetHome();
     let appliedMutes = null;

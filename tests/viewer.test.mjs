@@ -2,9 +2,9 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { setTimeout as delay } from "node:timers/promises";
 import { finalizeEvent, getPublicKey } from "nostr-tools/pure";
-import { nsecEncode } from "nostr-tools/nip19";
+import { neventEncode, nsecEncode } from "nostr-tools/nip19";
 import { CONFIG, UI_STRINGS } from "../config.js";
-import { NostrClient, NostrCodec, StorageManager, EventValidator } from "../nostr-core.js";
+import { NostrClient, NostrCodec, StorageManager, EventValidator, ProfileStore, EventReference } from "../nostr-core.js";
 import { SettingsUIHandler, UIManager } from "../ui.js";
 
 const now = () => 1_800_000_000_000;
@@ -650,4 +650,200 @@ test("resizing a vertical timeline keeps the latest edge or the card being read 
     view.clientWidth = 350;
     resize();
     assert.equal(view.scrollLeft, view.scrollWidth - view.clientWidth);
+});
+
+const nevent = (event) => neventEncode({
+    id: event.id, author: event.pubkey, kind: event.kind, relays: ["wss://unconfigured.invalid"],
+});
+
+test("quotes merge duplicate tags and text, show three unique previews and preserve extra references", (t) => {
+    const { storage, client, ws } = setup(t);
+    const ui = new UIManager(client, storage, new ProfileStore());
+    const targets = ["一", "二", "三", "四"].map((text) => note(2, text));
+    const [one, two, three, four] = targets.map(nevent);
+    const text = `引用 nostr:${one} ${two} nostr:${three} ${four}`;
+    const quote = note(1, text, [["q", targets[0].id], ["q", targets[0].id]]);
+    const ids = targets.slice(0, 3).map((target) => target.id);
+    assert.deepEqual(EventReference.getQuoteReferences(quote).map((ref) => ref.id), ids);
+    ui._renderNoteBody(quote, quote);
+    assert.deepEqual(ws.requests(1)[0][2], { kinds: [1, 6], ids, limit: 3 });
+    for (const target of targets) ui.referencedEvents.set(target.id, target);
+    const html = ui._renderNoteBody(quote, quote);
+    assert.deepEqual([...html.matchAll(/data-embedded-id="(.*?)"/g)].map((match) => match[1]), ids);
+    assert.ok(html.includes(four));
+    for (const value of [one, two, three]) assert.ok(!html.includes(value));
+    assert.equal(ws.requests(1).length, 1);
+});
+
+test("both repost formats expand direct quotes, resolve quoted reposts and stop at one level", (t) => {
+    const { storage, client, ws } = setup(t);
+    const ui = new UIManager(client, storage, new ProfileStore());
+    const nested = note(2, "深い引用");
+    const inner = note(3, "内側 nostr:" + nevent(nested));
+    const source = note(1, "nostr:" + nevent(inner));
+    const tags = [["e", source.id], ["p", source.pubkey]];
+    const empty = signed(6, tags);
+    const legacy = signed(6, tags, { content: JSON.stringify(source) });
+    const quote = note(2, nevent(empty) + " " + nevent(legacy));
+    for (const event of [empty, legacy, inner]) ui.referencedEvents.set(event.id, event);
+    const waiting = ui._renderNoteBody(quote, quote);
+    assert.match(waiting, /参照先を取得しています/);
+    assert.deepEqual(ws.requests(1)[0][2].ids, [source.id]);
+    ui.referencedEvents.set(source.id, source);
+    for (const wrapper of [empty, legacy]) {
+        const html = ui._renderNoteBody(wrapper, ui._getRepostTarget(wrapper));
+        assert.match(html, /内側/);
+        assert.ok(!html.includes(nevent(inner)));
+        assert.ok(!html.includes(nested.id));
+    }
+    const resolved = ui._renderNoteBody(quote, quote);
+    assert.ok(resolved.includes(source.id));
+    assert.doesNotMatch(resolved, /再投稿|参照先を取得しています/);
+    assert.equal(ws.requests(1).length, 1);
+});
+
+test("long quotes are verified and filtered in full, truncated only in previews and excluded from TLs", (t) => {
+    const { storage, client, validator, ws } = setup(t);
+    const ui = new UIManager(client, storage, new ProfileStore());
+    const prefix = "雨".repeat(108);
+    const target = note(2, prefix + "末尾");
+    const quote = note(1, "引用 nostr:" + nevent(target));
+    const delivered = [];
+    client.onEventCallback = client.onProfileEventCallback = (event) => delivered.push(event);
+    client.onReferencedEventCallback = (event) => ui.referencedEvents.set(event.id, event);
+    client.startSubscription();
+    ws.feed("EVENT", client.subId, target);
+    client.requestProfileNotes(alice);
+    ws.feed("EVENT", client.activeProfileNotesSubId, target);
+    assert.deepEqual(delivered, []);
+    assert.equal(validator.isContentInvalid(target.content), true);
+    assert.equal(ui._shouldHideEvent(target), true);
+    ui._renderNoteBody(quote, quote);
+    const sub = ws.latest(1);
+    ws.feed("EVENT", sub, { ...target, sig: "0".repeat(128) });
+    assert.equal(ui.referencedEvents.size, 0);
+    ws.finish(sub, target);
+    assert.equal(ui.referencedEvents.get(target.id).content, target.content);
+    const html = ui._renderNoteBody(quote, quote);
+    assert.ok(html.includes(prefix + "…"));
+    assert.ok(!html.includes("末尾"));
+    assert.ok(!ui._renderEmbeddedEvent(note(2, prefix)).includes("…"));
+    assert.equal(validator.isContentInvalid("雨".repeat(3000), { preview: true }), true);
+    storage.saveUserNgWords(["末尾"]);
+    assert.ok(!ui._renderNoteBody(quote, quote).includes(prefix));
+    storage.saveUserNgWords([]);
+    validator.publicMutes = { pubkeys: new Set(), words: new Set(["末尾"]) };
+    assert.ok(!ui._renderNoteBody(quote, quote).includes(prefix));
+    validator.publicMutes = null;
+    assert.ok(ui._renderNoteBody(quote, quote).includes(prefix));
+});
+
+test("missing references settle after all relays and a later home batch refreshes the preview", (t) => {
+    const { storage, client, sockets: [first, second] } = setup(t, 2);
+    const ui = new UIManager(client, storage, new ProfileStore());
+    const late = note(2, "遅れて到着");
+    const other = note(3, "もう一件");
+    const quote = note(1, nevent(late) + " " + nevent(other));
+    ui.referencedEvents.set(other.id, other);
+    const html = ui._renderNoteBody(quote, quote);
+    assert.match(html, /もう一件/);
+    const node = { dataset: { referenceId: late.id } };
+    const view = { querySelectorAll: () => [node], scrollWidth: 100, clientWidth: 100, scrollLeft: 0 };
+    ui.dom.timeline = view;
+    client.onReferencesSettled = () => ui.bufferReferenceStatus();
+    t.after(() => clearTimeout(ui.bufferTimer));
+    first.finish(first.latest(1));
+    ui._updateReferenceStatus(view);
+    assert.equal(node.textContent, UI_STRINGS.REFERENCE_LOADING);
+    second.finish(second.latest(1));
+    ui._flushBuffer();
+    assert.equal(node.textContent, UI_STRINGS.REFERENCE_FAILED);
+    assert.equal(client.pendingOneShotKeys.size, 0);
+    ui._renderEventInto = () => {};
+    let redrawn;
+    ui.rerenderTimelines = () => { redrawn = ui._renderNoteBody(quote, quote); };
+    ui.bufferEvent(late);
+    ui._flushBuffer();
+    assert.match(redrawn, /遅れて到着/);
+    assert.match(redrawn, /もう一件/);
+    assert.equal(first.requests(1).length, 1);
+});
+
+test("a pending quote times out once without starting another subscription on status refresh", async (t) => {
+    const previous = CONFIG.ONE_SHOT_SUBSCRIPTION_TIMEOUT_MS;
+    CONFIG.ONE_SHOT_SUBSCRIPTION_TIMEOUT_MS = 10;
+    t.after(() => { CONFIG.ONE_SHOT_SUBSCRIPTION_TIMEOUT_MS = previous; });
+    const { client, storage, ws } = setup(t);
+    const ui = new UIManager(client, storage, new ProfileStore());
+    const target = note(2, "応答なし");
+    const quote = note(1, nevent(target));
+    const node = { dataset: { referenceId: target.id } };
+    const view = { querySelectorAll: () => [node] };
+    let settled = 0;
+    client.onReferencesSettled = () => {
+        settled++;
+        ui._updateReferenceStatus(view);
+    };
+    ui._renderNoteBody(quote, quote);
+    ui._updateReferenceStatus(view);
+    assert.equal(node.textContent, UI_STRINGS.REFERENCE_LOADING);
+    await delay(40);
+    assert.equal(settled, 1);
+    assert.equal(node.textContent, UI_STRINGS.REFERENCE_FAILED);
+    assert.equal(ws.requests(1).length, 1);
+    assert.equal(client.pendingOneShotKeys.size, 0);
+});
+
+test("reaction controls wait for the original and reflect completion across home and profile cards", async (t) => {
+    const { storage, client } = setup(t);
+    const ui = new UIManager(client, storage, new ProfileStore());
+    const original = note(2, "元の投稿");
+    const wrapper = signed(6, [["e", original.id], ["p", alice]]);
+    const old = { CSS: globalThis.CSS, document: globalThis.document };
+    t.after(() => Object.assign(globalThis, old));
+    globalThis.CSS = { escape: (value) => value };
+    globalThis.document = {
+        createElement() {
+            const buttons = {};
+            return {
+                dataset: {}, classList: { add() {} }, addEventListener() {},
+                querySelector(selector) {
+                    return buttons[selector] ??= { dataset: {}, setAttribute() {} };
+                },
+            };
+        },
+    };
+    const timeline = () => ({
+        cards: [],
+        appendChild(card) { this.cards.push(card); },
+        querySelector() { return null; },
+        querySelectorAll(selector) {
+            if (selector === ".note") return this.cards;
+            assert.equal(selector, '[data-target-id="' + original.id + '"] .btn-reaction');
+            return this.cards.filter((card) => card.dataset.targetId === original.id)
+                .map((card) => card.querySelector(".btn-reaction"));
+        },
+    });
+    ui.dom = { timeline: timeline(), profileTimeline: timeline() };
+    const render = (view, event) => {
+        ui._renderEventInto(view, event);
+        return view.cards.at(-1).querySelector(".btn-reaction");
+    };
+    const pending = render(ui.dom.timeline, wrapper);
+    assert.equal(pending.disabled, true);
+    ui.dom.timeline.cards.length = 0;
+    ui.events.push(original);
+    const buttons = [
+        render(ui.dom.timeline, wrapper),
+        render(ui.dom.timeline, original),
+        render(ui.dom.profileTimeline, wrapper),
+    ];
+    const targets = [];
+    client.sendReaction = async (event) => { targets.push(event); };
+    for (const button of buttons) await button.onclick({ currentTarget: button });
+    assert.deepEqual(targets, [original]);
+    for (const button of buttons) {
+        assert.equal(button.disabled, true);
+        assert.equal(button.dataset.complete, "");
+    }
 });

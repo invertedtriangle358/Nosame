@@ -830,12 +830,31 @@ export class UIManager {
         this.bufferTimer = setTimeout(() => this._flushBuffer(), CONFIG.EVENT_BUFFER_FLUSH_TIME_MS);
     }
 
+    bufferReferenceStatus() {
+        this._scheduleBufferFlush();
+    }
+
+    _updateReferenceStatus(view) {
+        let resolved = false;
+        for (const node of view?.querySelectorAll?.("[data-reference-id]") ?? []) {
+            const id = node.dataset.referenceId;
+            if (this.batchEvents?.has(id)) {
+                resolved = true;
+                continue;
+            }
+            const status = this.client.isReferencePending(id)
+                ? UI_STRINGS.REFERENCE_LOADING : UI_STRINGS.REFERENCE_FAILED;
+            if (node.textContent !== status) node.textContent = status;
+        }
+        return resolved;
+    }
+
     _flushBuffer() {
         clearTimeout(this.bufferTimer);
         this.bufferTimer = null;
         const batch = this.eventBuffer;
         this.eventBuffer = [];
-        const redraw = this.referencedEventsDirty;
+        let redraw = this.referencedEventsDirty;
         this.referencedEventsDirty = false;
 
         const timelineView = this.dom.timeline;
@@ -845,6 +864,9 @@ export class UIManager {
         // A quote or an empty repost may sort before its target in the same verified batch.
         this.batchEvents = new Map(batch.map(({ event }) => [event.id, event]));
         try {
+            // A later home/profile batch can satisfy a previously missing reference.
+            redraw ||= this._updateReferenceStatus(this.dom.timeline) ||
+                this._updateReferenceStatus(this.dom.profileTimeline);
             for (const { event, profile } of batch) {
                 if (profile) this.renderProfileEvent(event);
                 else this.renderEvent(event);
@@ -1027,27 +1049,25 @@ export class UIManager {
         this._restoreCardScroll(view, scrollState);
     }
 
-    _isMutedEvent(event) {
+    _isMutedEvent(event, preview = false) {
         const { validator } = this.client;
         return Boolean(
             validator?.isPubliclyMuted?.(event) ||
             validator?.isPubkeyBlocked(event.pubkey) ||
-            (event.kind === NOSTR_KINDS.TEXT && validator?.isContentInvalid(event.content))
+            (event.kind === NOSTR_KINDS.TEXT && validator?.isContentInvalid(event.content, { preview })) ||
+            (this.storage.getHideContentWarnings() && validator?.isContentWarning(event))
         );
     }
 
-    _shouldHideEvent(event) {
-        if (this._isMutedEvent(event)) return true;
-        if (this.storage.getHideContentWarnings() && this.client.validator?.isContentWarning(event)) {
-            return true;
-        }
+    _shouldHideEvent(event, preview = false) {
+        if (this._isMutedEvent(event, preview)) return true;
         if (event.kind !== NOSTR_KINDS.REPOST) return false;
 
         const known = this._findKnownEvent(EventReference.getRepostTargetId(event));
         const target = this.client.getRepostTarget(event, known);
-        return target ? this._isMutedEvent(target) : Boolean(known || event.content.trim());
+        return target ? this._isMutedEvent(target, preview) : Boolean(known || event.content.trim());
     }
-    
+
     _renderEventInto(view, ev) {
         if (!view || view.querySelector(`[data-id="${CSS.escape(ev.id)}"]`)) return;
 
@@ -1057,35 +1077,14 @@ export class UIManager {
         el.dataset.pubkey = ev.pubkey ?? "";
         el.dataset.createdAt = String(ev.created_at);
 
-        const reacted = this.client.reactedEventIds.has(ev.id);
         const repostTarget = ev.kind === NOSTR_KINDS.REPOST ? this._getRepostTarget(ev) : ev;
+        if (repostTarget) el.dataset.targetId = repostTarget.id;
+        const reacted = Boolean(repostTarget && this.client.reactedEventIds.has(repostTarget.id));
         const reposted = Boolean(repostTarget && this.client.repostedEventIds.has(repostTarget.id));
         const profile = this.profiles.getProfile(ev.pubkey ?? "");
-        const embeddedEvent = this._getEmbeddedEvent(ev, repostTarget);
-        const threadTarget = ev.kind === NOSTR_KINDS.TEXT ? ev : embeddedEvent;
-        const replyRef = EventReference.getReplyParent(ev);
-        const rootRef = EventReference.getReplyRoot(ev);
-        const quoteRefs = ev.kind === NOSTR_KINDS.REPOST ?
-            (repostTarget ? [] : EventReference.getEventTagReferences(ev).slice(0, 1)) :
-            EventReference.getQuoteReferences(ev);
-        const replyEvent = replyRef ? this._findKnownEvent(replyRef.id) : null;
-        const requestedRefs = [...quoteRefs, replyRef, rootRef]
-            .filter(Boolean)
-            .filter((ref) => !this._findKnownEvent(ref.id))
-            .filter((ref, index, refs) => refs.findIndex((item) => item.id === ref.id) === index)
-            .slice(0, CONFIG.MAX_EVENT_REFERENCE_REQUEST_IDS);
-        if (requestedRefs.length > 0) {
-            this.client.requestEvents(requestedRefs.map((ref) => ref.id));
-        }
-        const content = this._formatContent(this._getDisplayContent(ev), { stripReferences: Boolean(embeddedEvent) });
         const shortPubkey = this._escape(this._formatNpub(ev.pubkey ?? "").short);
-        const body = threadTarget
-            ? `<button class="content note-thread-trigger" type="button" title="会話を表示">${content}</button>`
-            : `<div class="content">${content}</div>`;
         el.innerHTML = `
-            ${replyRef ? this._renderReplyContext(replyEvent, replyRef) : ""}
-            ${body}
-            ${embeddedEvent ? this._renderEmbeddedEvent(embeddedEvent) : ""}
+            ${this._renderNoteBody(ev, repostTarget)}
             <div class="meta">
                 <button class="author author-link" type="button">${this._escape(profile.displayName)}</button>
                 <button class="pubkey" type="button" title="公開鍵をコピー" aria-label="公開鍵をコピー ${shortPubkey}">
@@ -1102,6 +1101,7 @@ export class UIManager {
             </div>
         `;
 
+        this._updateReferenceStatus(el);
         el.querySelector(".author-link").onclick = () => {
             this.showProfile(ev.pubkey ?? "");
         };
@@ -1110,7 +1110,9 @@ export class UIManager {
             await this._copyNpub(ev.pubkey ?? "");
         };
 
-        el.querySelector(".btn-reaction").onclick = async (e) => {
+        const reactionButton = el.querySelector(".btn-reaction");
+        reactionButton.disabled = !repostTarget || reacted;
+        reactionButton.onclick = async (e) => {
             const button = e.currentTarget;
 
             if (button.disabled) return;
@@ -1119,8 +1121,8 @@ export class UIManager {
             button.disabled = true;
 
             try {
-                await this.client.sendReaction(ev);
-                this._completeNoteAction(ev.id, "reaction");
+                await this.client.sendReaction(repostTarget);
+                this._completeNoteAction(repostTarget.id, "reaction");
             } catch (err) {
                 // 失敗した場合だけ再操作可能にする
                 button.disabled = false;
@@ -1133,11 +1135,13 @@ export class UIManager {
         };
 
         const replyButton = el.querySelector(".btn-reply");
-        replyButton.disabled = !threadTarget;
-        replyButton.onclick = () => this._setReplyTarget(threadTarget);
-        this._enableNoteThreadTap(el, threadTarget);
+        replyButton.disabled = !repostTarget;
+        replyButton.onclick = () => this._setReplyTarget(repostTarget);
+        this._enableNoteThreadTap(el, repostTarget);
 
-        el.querySelector(".btn-repost").onclick = async (e) => {
+        const repostButton = el.querySelector(".btn-repost");
+        repostButton.disabled = !repostTarget || reposted;
+        repostButton.onclick = async (e) => {
             const button = e.currentTarget;
 
             if (button.disabled) return;
@@ -1145,14 +1149,14 @@ export class UIManager {
             button.disabled = true;
 
             try {
-                const repostEvent =
-                    await this.client.sendRepost(repostTarget ?? ev);
-
+                const repostEvent = await this.client.sendRepost(repostTarget);
                 if (repostEvent) {
+                    // An older, inline repost may be the only local copy of the signed note.
+                    if (!this._findKnownEvent(repostTarget.id)) this.storeReferencedEvent(repostTarget);
                     this.renderEvent(repostEvent);
                 }
 
-                this._completeNoteAction(ev.id, "repost");
+                this._completeNoteAction(repostTarget.id, "repost");
             } catch (err) {
                 button.disabled = false;
                 alert(err.message);
@@ -1203,14 +1207,14 @@ export class UIManager {
 
     _completeNoteAction(eventId, action) {
         const label = NOTE_ACTION_LABELS[action].completed;
-        const selector = `[data-id="${CSS.escape(eventId)}"] .btn-${action}`;
+        const selector = `[data-target-id="${CSS.escape(eventId)}"] .btn-${action}`;
         for (const view of [this.dom.timeline, this.dom.profileTimeline]) {
-            const button = view?.querySelector(selector);
-            if (!button) continue;
-            button.disabled = true;
-            button.dataset.complete = "";
-            button.setAttribute("aria-label", label);
-            button.title = label;
+            for (const button of view?.querySelectorAll(selector) ?? []) {
+                button.disabled = true;
+                button.dataset.complete = "";
+                button.setAttribute("aria-label", label);
+                button.title = label;
+            }
         }
     }
 
@@ -1280,13 +1284,72 @@ export class UIManager {
         );
     }
 
-    _renderReplyContext(event, ref) {
-        if (!ref?.id) return "";
+    _getVisibleContentLength(text) {
+        return EventReference.stripFromText(text).length;
+    }
 
-        if (!event) {
-            return `<div class="reply-context">返信先を取得中</div>`;
+    _getRepostTarget(event) {
+        const known = this._findKnownEvent(EventReference.getRepostTargetId(event));
+        return this.client.getRepostTarget(event, known);
+    }
+
+    _getEmbeddedEvent(event, ref = EventReference.getQuoteReferences(event, 1)[0]) {
+        const embedded = event.kind === NOSTR_KINDS.REPOST
+            ? this._getRepostTarget(event)
+            : this._findKnownEvent(ref?.id);
+        return embedded && !this._shouldHideEvent(embedded, true) ? embedded : null;
+    }
+
+    _renderNoteBody(event, target) {
+        const isRepost = event.kind === NOSTR_KINDS.REPOST;
+        const missing = new Set();
+        const placeholder = (id) => {
+            missing.add(id);
+            return this._referencePlaceholder(id);
+        };
+        const reply = EventReference.getReplyParent(event);
+        const root = EventReference.getReplyRoot(event);
+        for (const ref of [reply, root]) {
+            if (ref && !this._findKnownEvent(ref.id)) missing.add(ref.id);
         }
 
+        // A repost is transparent here. Expand only the text note's direct quotes.
+        const refs = target ? EventReference.getQuoteReferences(target) : [];
+        const ids = new Set(refs.map((ref) => ref.id));
+        const quotes = refs.map((ref) => {
+            const quoted = this._getEmbeddedEvent(target, ref);
+            if (!quoted) {
+                return this._findKnownEvent(ref.id) ? "" : placeholder(ref.id);
+            }
+            if (quoted.kind !== NOSTR_KINDS.REPOST) return this._renderEmbeddedEvent(quoted);
+            const original = this._getRepostTarget(quoted);
+            return original ? this._renderEmbeddedEvent(original) :
+                placeholder(EventReference.getRepostTargetId(quoted));
+        }).join("");
+
+        let original = "";
+        if (isRepost) {
+            original = target ? this._renderEmbeddedEvent(target, ids) :
+                placeholder(EventReference.getRepostTargetId(event));
+        }
+        if (missing.size) this.client.requestEvents([...missing]);
+        const replyHtml = reply ? this._renderReplyContext(this._findKnownEvent(reply.id), reply) : "";
+        const text = isRepost ? "再投稿" :
+            this._formatContent(ids.size ? EventReference.stripFromText(event.content, ids) : event.content);
+        const body = target
+            ? `<button class="content note-thread-trigger" type="button" title="会話を表示">${text}</button>`
+            : `<div class="content">${text}</div>`;
+        if (!replyHtml && !original && !quotes) return body;
+        return `<div class="note-reading">${replyHtml}${body}${original}${quotes}</div>`;
+    }
+
+    _referencePlaceholder(id) {
+        return `<div class="embedded-note reference-status" data-reference-id="${this._escape(id)}">${UI_STRINGS.REFERENCE_LOADING}</div>`;
+    }
+
+    _renderReplyContext(event, ref) {
+        if (!ref?.id) return "";
+        if (!event) return this._referencePlaceholder(ref.id);
         if (this._shouldHideEvent(event)) return "";
 
         return `
@@ -1297,44 +1360,17 @@ export class UIManager {
         `;
     }
 
-    _getVisibleContentLength(text) {
-        return EventReference
-            .stripFromText(text)
-            .length;
-    }
-
-    _getRepostTarget(event) {
-        const known = this._findKnownEvent(EventReference.getRepostTargetId(event));
-        return this.client.getRepostTarget(event, known);
-    }
-
-    _shouldHideEmbeddedEvent(event) {
-        return !event || this._shouldHideEvent(event);
-    }
-
-    _getDisplayContent(event) {
-        if (event?.kind === NOSTR_KINDS.REPOST) {
-            return "再投稿";
-        }
-
-        return event?.content ?? "";
-    }
-
-    _getEmbeddedEvent(event, repostTarget = null) {
-        if (event?.kind === NOSTR_KINDS.REPOST) {
-            return this._shouldHideEmbeddedEvent(repostTarget) ? null : repostTarget;
-        }
-
-        const [ref] = EventReference.getQuoteReferences(event);
-        const embedded = this._findKnownEvent(ref?.id);
-        return embedded && !this._shouldHideEmbeddedEvent(embedded) ? embedded : null;
-    }
-
-    _renderEmbeddedEvent(event) {
+    _renderEmbeddedEvent(event, expandedIds = null) {
         const profile = this.profiles.getProfile(event.pubkey ?? "");
+        let text = event.kind === NOSTR_KINDS.REPOST ? "再投稿" : event.content;
+        if (expandedIds) text = EventReference.stripFromText(text, expandedIds);
+        if (!expandedIds && text.length > CONFIG.MAX_POST_LENGTH) {
+            // Keep the signed text intact and never split a UTF-16 surrogate pair.
+            text = text.slice(0, CONFIG.MAX_POST_LENGTH).replace(/[\uD800-\uDBFF]$/, "") + "…";
+        }
         return `
             <div class="embedded-note" data-embedded-id="${this._escape(event.id ?? "")}">
-                <div class="embedded-content">${this._formatContent(this._getDisplayContent(event), { stripReferences: true })}</div>
+                <div class="embedded-content">${this._formatContent(text)}</div>
                 <div class="embedded-meta">
                     <span>${this._escape(profile.displayName)}</span>
                     <span>${this._escape(this._formatTimestamp(event.created_at))}</span>
@@ -1526,12 +1562,8 @@ export class UIManager {
         }[char]));
     }
 
-    _formatContent(text, { stripReferences = false } = {}) {
-        const value = stripReferences
-            ? EventReference.stripFromText(text)
-            : text;
-
-        const safe = this._escape(value);
+    _formatContent(text) {
+        const safe = this._escape(text);
 
         return safe
             .replace(
