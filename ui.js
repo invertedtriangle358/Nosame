@@ -1,6 +1,7 @@
 import { CONFIG, NOSTR_KINDS, UI_STRINGS } from "./config.js";
 import { EventReference } from "./event-reference.js";
 import { NostrCodec } from "./nostr-codec.js";
+import { profileIconSvg } from "./profile-icon.js";
 import { normalizeProfilePictureUrl, parseRelayUrl } from "./nostr-stores.js";
 
 const NOTE_ACTION_LABELS = {
@@ -382,6 +383,7 @@ export class UIManager {
         this.timelineEventIds = new Set();
         this.referencedEvents = new Map();
         this.profilePubkey = null;
+        this.iconPubkey = null;
         this.replyTarget = null;
         this.threadRootId = null;
         this.defaultComposePlaceholder = "";
@@ -1422,6 +1424,7 @@ export class UIManager {
 
     updateProfile(pubkey) {
         if (!pubkey) return;
+        pubkey = NostrCodec.normalizePubkey(pubkey);
 
         this.threadRootId = null;
         this.profilePubkey = pubkey;
@@ -1455,7 +1458,10 @@ export class UIManager {
         const profile = this.profilePubkey ? this.profiles.getProfile(this.profilePubkey) : null;
         const url = profile && this.storage.getLoadExternalProfileImages() ?
             normalizeProfilePictureUrl(profile.picture) : "";
-        fallback.textContent = profile?.displayName?.[0]?.toUpperCase() ?? "?";
+        if (this.profilePubkey && this.iconPubkey !== this.profilePubkey) {
+            fallback.innerHTML = profileIconSvg(this.profilePubkey);
+            this.iconPubkey = this.profilePubkey;
+        }
         const current = icon.getAttribute("src");
         if (url && current === url) return;
 
