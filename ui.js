@@ -463,7 +463,6 @@ export class UIManager {
             profile: {
                 name: $("profileName"),
                 bio: $("profileBio"),
-                pubkey: $("profilePubkey"),
                 icon: $("profileIcon"),
                 iconFallback: $("profileIconFallback"),
             },
@@ -1446,7 +1445,6 @@ export class UIManager {
         const profile = this.profiles.getProfile(pubkey);
         this.dom.profile.name.textContent = (profile.displayName || "").slice(0, 8);
         this.dom.profile.bio.textContent = profile.about || "";
-        this.dom.profile.pubkey.textContent = this._formatNpub(pubkey).npub;
         this.refreshProfilePicture();
     }
 

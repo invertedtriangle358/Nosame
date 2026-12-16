@@ -161,15 +161,17 @@ main:has(> #profilePage[aria-hidden="false"]) > :is(.timeline-wrap, .timeline-co
    サイドバー
 ============================== */
 .sidebar {
+    --sidebar-min-width: 60px;
+    --sidebar-inset: 4px;
     grid-area: composer;
     position: relative;
     margin: 7px 10px;
-    width: 60px;
-    min-width: 60px;
+    width: var(--sidebar-min-width);
+    min-width: var(--sidebar-min-width);
     max-width: min(320px, 60vw);
     display: flex;
     flex-direction: column;
-    padding-inline: 4px;
+    padding-inline: var(--sidebar-inset);
 }
 
 .composer-resize-handle {
@@ -207,7 +209,6 @@ body.is-resizing-composer {
 }
 
 #btnClearCompose {
-    width: 42px;
     padding: 6px 4px;
     font-size: 12px;
     color: #fff;
@@ -225,8 +226,10 @@ body.is-resizing-composer {
 }
 
 .sidebar-header button {
-    padding: 12px 13px;
-    width: 42px;
+    /* 拡大分の1/16だけ幅を広げ、投稿・返答の折り返しは維持する。 */
+    --extra-width: clamp(0px, (100% + 2 * var(--sidebar-inset) - var(--sidebar-min-width)) / 16, 16px);
+    width: calc(42px + var(--extra-width));
+    padding: 12px calc(13px + var(--extra-width) / 2);
     border: none;
     border-radius: var(--radius-m);
     cursor: pointer;
@@ -318,7 +321,7 @@ body.is-resizing-composer {
     }
 
     .sidebar {
-        min-width: 106px;
+        --sidebar-min-width: 106px;
     }
 
     .sidebar-header {
@@ -1084,12 +1087,13 @@ body.is-resizing-composer {
 .profile-info {
     display: grid;
     grid-template-columns: minmax(160px, 220px) 256px;
+    grid-template-rows: auto minmax(0, 1fr);
     grid-template-areas:
         "heading heading"
-        "pubkey pubkey"
         "bio bio";
     gap:12px 20px;
     margin-top:-20px;
+    align-content: start;
     align-items: start;
     overflow-y: auto;
 }
@@ -1159,7 +1163,8 @@ body.is-resizing-composer {
     grid-area: bio;
     max-width: none;
     width: 100%;
-    height: 270px;
+    min-height: calc(1lh + 28px);
+    max-height: min(270px, 100%);
     padding: 14px;
     margin-top: 0;
     border-radius: var(--radius-xl);
@@ -1168,6 +1173,11 @@ body.is-resizing-composer {
     line-height: 1.8;
     overflow: auto;
     white-space: pre-wrap;
+    overflow-wrap: anywhere;
+}
+
+.profile-bio:empty {
+    display: none;
 }
 
 .profile-timeline {
@@ -1182,15 +1192,6 @@ body.is-resizing-composer {
     overflow-x: auto;
     overflow-y: hidden;
     padding-left: 0;
-}
-
-.profile-pubkey {
-    grid-area: pubkey;
-    color: #5a6480;
-    font-size: 0.9rem;
-    word-break: break-all;
-    margin: 0;
-    padding: 4px 10px;
 }
 
 @media (max-width: 768px) {
@@ -1211,18 +1212,17 @@ body.is-resizing-composer {
     }
 
     .profile-info {
-        flex: none;
         display: flex;
         flex-direction: column;
         align-items: flex-start;
-        overflow: visible;
         gap: 8px;
         margin-top: 0;
-        min-height: 0;
+        min-height: 110px;
         width: 100%;
     }
 
     .profile-heading {
+        flex: none;
         display: flex;
         align-items: flex-start;
         justify-content: flex-start;
@@ -1261,7 +1261,8 @@ body.is-resizing-composer {
     .profile-bio {
         grid-area: auto;
         width: min(260px, 100%);
-        height: 96px;
+        min-height: calc(1lh + 20px);
+        max-height: 96px;
         padding: 10px;
         margin-top: 0;
         line-height: 1.55;
@@ -1269,29 +1270,18 @@ body.is-resizing-composer {
         align-self: flex-start;
     }
 
-    .profile-pubkey {
-        grid-area: auto;
-        width: min(260px, 100%);
-        font-size: 0.72rem;
-        margin: 0;
-        padding: 0;
-    }
-
     .profile-timeline {
-        flex: 1 0 320px;
+        /* 残りの高さを使い、操作ボタンが2列で収まる高さを確保する。 */
+        min-height: 180px;
         gap: 6px;
         width: 100%;
         padding: 10px 0 8px;
     }
 }
 
-@media (min-width: 640px) and (max-height: 480px) {
+@media (min-width: 480px) and (max-height: 480px) {
     .profile-page[aria-hidden="false"] {
         display: grid;
         grid-template-columns: min(42%, 260px) minmax(0, 1fr);
-    }
-
-    .profile-info {
-        overflow-y: auto;
     }
 }
