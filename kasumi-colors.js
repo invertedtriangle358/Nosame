@@ -1,5 +1,3 @@
-// https://www.colordic.org/w — read down each column from 豆がら茶 to 暗黒色.
-// 蝋色 and 黒 share one entry. Keep the other named swatches in source order.
 export const KASUMI_COLORS = [
     "#8b968d", "#6e7955", "#767c6b", "#888e7e", "#5a544b", "#56564b", "#555647",
     "#494a41", "#6b6f59", "#474b42", "#333631", "#5b6356", "#726250", "#9d896c",
