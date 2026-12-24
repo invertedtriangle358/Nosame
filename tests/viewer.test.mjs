@@ -32,6 +32,7 @@ function setup(t, count = 1, storage = store()) {
     client.inbox.now = () => 0;
     const sockets = Array.from({ length: count }, (_, i) => ({
         readyState: WebSocket.OPEN,
+        _read: true,
         _relayUrl: "wss://relay-" + i + ".invalid",
         sent: [],
         send(data) { this.sent.push(JSON.parse(data)); },
@@ -49,6 +50,7 @@ function setup(t, count = 1, storage = store()) {
             this.feed("EOSE", id);
         },
     }));
+    storage.saveRelays(sockets.map((ws) => ({ url: ws._relayUrl, read: true, write: true })));
     client.sockets = sockets;
     for (const ws of sockets) client._attachSocketListeners(ws);
     t.after(() => {
@@ -178,7 +180,7 @@ test("loader is a separate status and is hidden when home notes or another view 
 test("optional npub/hex registration and removal preserve migrated local settings", (t) => {
     const { storage, client, update, ws } = setup(t);
     const { dom, handler, alerts } = settings(t, client, storage);
-    storage.saveRelays(["wss://example.invalid"]);
+    storage.saveRelays([{ url: "wss://example.invalid", read: true, write: true }]);
     storage.saveUserNgWords(["禁句"]);
     storage.saveBlockedPubkeys([bob]);
     assert.equal(dom.inputs.follow.disabled, true);
@@ -208,7 +210,7 @@ test("optional npub/hex registration and removal preserve migrated local setting
     assert.equal(ws.requests(1).at(-1)[2].authors, undefined);
     storage.storage.setItem("viewerSettings", JSON.stringify({ ...defaults, pubkey: "broken", umbrellaEnabled: true }));
     assert.deepEqual(storage.getViewerSettings(), defaults);
-    assert.deepEqual(storage.getRelays(), ["wss://example.invalid"]);
+    assert.deepEqual(storage.getRelays(), [{ url: "wss://example.invalid", read: true, write: true }]);
     assert.deepEqual(storage.getUserNgWords(), ["禁句"]);
     assert.deepEqual(storage.getBlockedPubkeys(), [bob]);
 });

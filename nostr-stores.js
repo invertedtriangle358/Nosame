@@ -29,7 +29,7 @@ export function normalizeProfilePictureUrl(value) {
     }
 }
 
-export const STORAGE_SCHEMA_VERSION = 1;
+export const STORAGE_SCHEMA_VERSION = 2;
 
 export const STORAGE_VERSION_KEY =
     "nosameStorageSchemaVersion";
@@ -86,6 +86,8 @@ export class StorageManager {
             ) {
                 if (version === 0) {
                     this._migrateV0ToV1();
+                } else if (version === 1) {
+                    this._migrateV1ToV2();
                 } else {
                     throw new Error(
                         `Missing migration from storage version ${version}.`
@@ -118,17 +120,6 @@ export class StorageManager {
     }
 
     _migrateV0ToV1() {
-        if (
-            this._hasStoredValue("relays")
-        ) {
-            this.saveRelays(
-                this._loadArray(
-                    "relays",
-                    CONFIG.DEFAULT_RELAYS
-                )
-            );
-        }
-
         if (
             this._hasStoredValue(
                 "userNgWords"
@@ -164,7 +155,15 @@ export class StorageManager {
         }
     }
     
-    _load(key, fallback) {
+    _migrateV1ToV2() {
+        if (!this._hasStoredValue("relays")) return;
+        // Only pre-v2 URL strings imply permission. Preserve objects on migration retries.
+        this.saveRelays(this._loadArray("relays").map((relay) =>
+            typeof relay === "string" ? { url: relay, read: true, write: true } : relay
+        ));
+    }
+
+    _load(key, fallback, onError = fallback) {
         try {
             const raw = this.storage.getItem(key);
             return raw === null ? fallback : JSON.parse(raw);
@@ -173,7 +172,7 @@ export class StorageManager {
                 `Failed to parse localStorage key: ${key}`,
                 err
             );
-            return fallback;
+            return onError;
         }
     }
 
@@ -202,25 +201,17 @@ export class StorageManager {
         const result = [];
         const seen = new Set();
 
-        relays.forEach((value) => {
-            if (result.length >= CONFIG.MAX_RELAYS) return;
-            if (typeof value !== "string") {
-                return;
-            }
-
-            const relay = value.trim();
-
-            if (!relay) {
-                return;
-            }
-
-            const parsed = parseRelayUrl(relay);
-            if (!parsed) return;
+        for (const relay of relays) {
+            if (result.length >= CONFIG.MAX_RELAYS) break;
+            if (typeof relay?.url !== "string") continue;
+            const url = relay.url.trim();
+            const parsed = parseRelayUrl(url);
+            if (!parsed) continue;
             const key = parsed.href.replace(/\/+$/, "");
-            if (seen.has(key)) return;
+            if (seen.has(key)) continue;
             seen.add(key);
-            result.push(relay);
-        });
+            result.push({ url, read: relay.read === true, write: relay.write === true });
+        }
 
         return result;
     }
@@ -262,12 +253,8 @@ export class StorageManager {
     }
 
     getRelays() {
-        return this._normalizeRelays(
-            this._loadArray(
-                "relays",
-                CONFIG.DEFAULT_RELAYS
-            )
-        );
+        // A malformed saved value must never enable the default write relays.
+        return this._normalizeRelays(this._load("relays", CONFIG.DEFAULT_RELAYS, []));
     }
 
     saveRelays(relays) {

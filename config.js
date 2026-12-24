@@ -67,10 +67,10 @@ export const CONFIG = {
     EVENT_ACK_TIMEOUT_MS: 10000,
 
     DEFAULT_RELAYS: [
-        "wss://relay-jp.nostr.wirednet.jp",
-        "wss://yabu.me",
-        "wss://r.kojira.io",
-        "wss://nostr.compile-error.net",
+        { url: "wss://relay-jp.nostr.wirednet.jp", read: true, write: true },
+        { url: "wss://yabu.me", read: true, write: true },
+        { url: "wss://r.kojira.io", read: true, write: true },
+        { url: "wss://nostr.compile-error.net", read: true, write: true },
     ],
 };
 
@@ -88,6 +88,9 @@ export const UI_STRINGS = {
     INVALID_CONTENT: "禁句を含むか、文字数制限を超えています。",
     BLOCKED_PUBKEY: "この公開鍵は遮断されています。",
     NIP07_REQUIRED: "NIP-07対応のNostr拡張機能が必要です。",
+    RELAY_IMPORT_UNSUPPORTED: "NIP-07のリレー取得に対応した拡張機能が必要です。",
+    RELAY_IMPORT_FAILED: "リレーリストを取得できませんでした。",
+    RELAY_IMPORT_EMPTY: "追加できる新しいリレーがありません。",
     PUBLIC_KEY_FAILED: "拡張機能から公開鍵を取得できませんでした。",
     SETTINGS_SAVE_FAILED: "設定を保存できませんでした。",
     SIGNER_MISMATCH: "登録した公開鍵と署名者の公開鍵が一致しないため、送信を中止しました。",
@@ -110,7 +113,9 @@ export const UI_STRINGS = {
     REFERENCE_LOADING: "参照先を取得しています……",
     REFERENCE_FAILED: "参照先を取得できませんでした",
     INVALID_REPOST_TARGET: "拡散できるのは、有効なテキスト投稿です。",
-    NO_RELAY: "接続中のリレーがありません。",
+    NO_READ_RELAY: "読取リレーがありません。\n設定の「接続」で読取を有効にしてください。",
+    NO_WRITE_RELAY: "書込リレーがありません。設定の「接続」で書込を有効にしてください。",
+    NO_CONNECTED_WRITE_RELAY: "接続中の書込リレーがありません。",
     EVENT_REJECTED: "リレーに投稿を拒否されました。",
     EVENT_ACK_TIMEOUT: "リレーから投稿確認が返りませんでした。",
     EVENT_ACK_ABORTED: "リレー接続が再構築されたため、送信確認を中断しました。",

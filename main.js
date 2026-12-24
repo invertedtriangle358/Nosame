@@ -40,7 +40,7 @@ window.addEventListener("DOMContentLoaded", async () => {
         ui.bufferReferenceStatus();
     };
 
-    client.onHomeReset = () => ui.resetHome();
+    client.onHomeReset = (hasReader) => ui.resetHome(hasReader);
     client.onHomeLoading = (loading) => ui.setHomeLoading(loading);
     let appliedMutes = null;
     client.onListStatus = () => {

@@ -303,6 +303,16 @@ body.is-resizing-composer {
     padding: 7px;
 }
 
+.vertical-timeline.no-read-relay {
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    white-space: pre-line;
+    text-wrap: balance;
+    line-height: 1.7;
+    color: var(--c-white);
+}
+
 .timeline-loader {
     position: absolute;
     inset: 0;
@@ -736,6 +746,7 @@ body.is-resizing-composer {
 }
 
 .settings-section-header button,
+.nip07-button,
 #btnAddRelay,
 #btnAddNgWord,
 #btnAddBlockedPubkey {
@@ -759,12 +770,14 @@ body.is-resizing-composer {
     backdrop-filter: blur(6px);
 }
 
+.nip07-button,
 #btnAddRelay,
 #btnAddNgWord,
 #btnAddBlockedPubkey {
     background: var(--c-btn-blue);
 }
 
+.nip07-button:hover,
 #btnAddRelay:hover,
 #btnAddNgWord:hover,
 #btnAddBlockedPubkey:hover {
@@ -780,21 +793,6 @@ body.is-resizing-composer {
 
 .settings-section input[type="text"] {
     min-width: 0;
-}
-
-#publicKeyInput {
-    padding: 7px 8px;
-    border: 1px solid var(--c-border);
-    border-radius: var(--radius-m);
-    font-size: 1rem;
-}
-
-.key-actions {
-    flex-wrap: wrap;
-}
-
-.key-actions button {
-    background: var(--c-btn-blue);
 }
 
 .settings-section button:disabled,
@@ -848,16 +846,17 @@ body.is-resizing-composer {
 /* ==============================
    リレーリスト
 ============================== */
-#relayList {
-    display: flex;
-    flex-direction: column;
-    gap: 6px;
+.relay-table {
+    display: grid;
+    grid-template-rows: auto minmax(0, 1fr);
     max-height: 300px;
-    overflow-y: auto;
-    padding: 8px;
-    border: 1px solid var(--c-gray);
-    border-radius: var(--radius-m);
 }
+
+#relayList {
+    overflow-y: auto;
+    scrollbar-gutter: stable;
+}
+
 .settings-select,
 .settings-toggle {
     display: flex;
@@ -928,29 +927,60 @@ body.is-resizing-composer {
     transform: translateX(22px);
 }
 
-.relay-row {
-    display: flex;
+.relay-row,
+.relay-heading {
+    display: grid;
+    grid-template-columns: 16px minmax(0, 1fr) 36px 36px 28px;
     align-items: center;
-    gap: 6px;
-    margin-bottom: 6px;
+    gap: 3px;
+}
+
+.relay-heading {
+    overflow: hidden;
+    scrollbar-gutter: stable;
+    padding-bottom: 3px;
+    text-align: center;
+    font-size: 0.75rem;
+}
+
+.relay-heading span:first-child {
+    grid-column: 2;
+    text-align: left;
 }
 
 .relay-status {
-    width: 12px;
-    height: 12px;
-    border-radius: 50%;
+    font-size: 0.8rem;
 }
 
-.relay-row input {
-    flex: 1;
-    padding: 4px 6px;
+.relay-url-input {
+    width: 100%;
+    padding: 6px;
+    border: 1px solid var(--c-border);
+    text-overflow: ellipsis;
     font-size: 0.9rem;
     border-radius: var(--radius-m);
 }
 
-.relay-row button {
-    padding: 2px 6px;
-    font-size: 0.8rem;
+.relay-row label {
+    display: grid;
+    place-items: center;
+    min-height: 40px;
+    cursor: pointer;
+}
+
+.relay-row input[type="checkbox"] {
+    width: 18px;
+    height: 18px;
+    margin: 0;
+    accent-color: var(--c-btn-blue);
+    cursor: pointer;
+}
+
+.relay-row button,
+#btnRemovePublicKey {
+    min-height: 28px;
+    padding: 0;
+    font-size: 1rem;
     border: none;
     border-radius: var(--radius-s);
     cursor: pointer;
@@ -958,7 +988,8 @@ body.is-resizing-composer {
     color: var(--c-white);
 }
 
-.relay-row button:hover {
+.relay-row button:hover,
+#btnRemovePublicKey:enabled:hover {
     background: var(--c-danger-dark);
 }
 
@@ -971,7 +1002,51 @@ body.is-resizing-composer {
     padding-top: 10px;
 }
 
-.relay-add-area input,
+.nip07-input {
+    display: flex;
+    gap: 0;
+    margin-inline: -3px;
+}
+
+.nip07-input .nip07-button,
+.nip07-input #btnAddRelay {
+    min-height: 38px;
+    padding: 0;
+}
+
+.nip07-button {
+    display: grid;
+    place-items: center;
+    align-content: center;
+    gap: 2px;
+    width: 36px;
+    border-radius: var(--radius-m) 0 0 var(--radius-m);
+    font-size: 10px;
+}
+
+#btnAddRelay {
+    width: 28px;
+    border-radius: 0 var(--radius-m) var(--radius-m) 0;
+    font-size: 1.3rem;
+}
+
+.nip07-input input {
+    flex: 1;
+    border: none;
+    border-radius: 0;
+    padding-inline: 4px;
+}
+
+#publicKeyInput {
+    border-radius: 0 var(--radius-m) var(--radius-m) 0;
+}
+
+#btnRemovePublicKey {
+    align-self: center;
+    width: 28px;
+    margin-left: 12px;
+}
+
 .ng-add-area input {
     flex: 1;
 }

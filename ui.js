@@ -18,6 +18,7 @@ export class SettingsUIHandler {
         this.client = client;
         this.ui = ui;
         this.keyRequest = 0;
+        this.relayRequest = 0;
     }
 
     setupListeners() {
@@ -40,6 +41,7 @@ export class SettingsUIHandler {
         });
         inputs.umbrella?.addEventListener("change", () => this._updateViewer({ umbrellaEnabled: inputs.umbrella.checked }));
 
+        btn.getRelays?.addEventListener("click", () => this._importRelays());
         btn.addRelay?.addEventListener("click", () => this._addRelay());
         btn.saveRelays?.addEventListener("click", () => this._saveRelays());
         btn.addNg?.addEventListener("click", () => this._addNgWord());
@@ -134,20 +136,22 @@ export class SettingsUIHandler {
         const container = this.dom.lists.relays;
         if (!container) return;
 
-        if (!resetDraft && container.querySelector(".relay-row")) {
+        if (!resetDraft) {
             [...container.querySelectorAll(".relay-row")]
                 .forEach((row) => this._updateRelayRowStatus(row));
             return;
         }
 
+        this.dom.buttons.getRelays.disabled = false;
+        this.dom.status.relayImport.textContent = "";
         container.innerHTML = "";
-        this.storage.getRelays().forEach((url) => this._appendRelayRow(url));
+        this.storage.getRelays().forEach((relay) => this._appendRelayRow(relay));
     }
 
     _updateRelayRowStatus(row) {
         const statusSpan = row.querySelector(".relay-status");
-        const inputUrl = row.querySelector(".relay-url-input")?.value?.trim();
-        const url = inputUrl || row.dataset.relayUrl || "";
+        const url = row.querySelector(".relay-url-input").value.trim();
+        row.setAttribute("aria-label", url);
         const isConnected = this._isValidRelayUrl(url) && this.client.getRelayStatus(url);
 
         if (!statusSpan) return;
@@ -155,23 +159,27 @@ export class SettingsUIHandler {
         statusSpan.title = isConnected ? "接続中" : "未接続";
     }
 
-    _appendRelayRow(url) {
+    _appendRelayRow({ url, read, write }) {
         const container = this.dom.lists.relays;
         if (!container) return;
 
         const row = document.createElement("div");
         row.className = "relay-row";
-        row.dataset.relayUrl = url;
-
-        const isConnected = this.client.getRelayStatus(url);
+        row.setAttribute("role", "group");
         row.innerHTML = `
-            <span class="relay-status" title="${isConnected ? '接続中' : '未接続'}">
-                ${isConnected ? '🔵' : '🔴'}
-            </span>
-            <input type="text" value="${this.ui._escape(url)}" class="relay-url-input">
-            <button class="btn-delete-relay" type="button">×</button>
+            <span class="relay-status"></span>
+            <input type="text" class="relay-url-input" aria-label="リレーURL">
+            <label><input type="checkbox" class="relay-read" aria-label="読取"></label>
+            <label><input type="checkbox" class="relay-write" aria-label="書込"></label>
+            <button class="btn-delete-relay" type="button" aria-label="削除">×</button>
         `;
 
+        const input = row.querySelector(".relay-url-input");
+        input.value = url;
+        input.oninput = () => this._updateRelayRowStatus(row);
+        this._updateRelayRowStatus(row);
+        row.querySelector(".relay-read").checked = read;
+        row.querySelector(".relay-write").checked = write;
         row.querySelector(".btn-delete-relay").onclick = () => row.remove();
         container.appendChild(row);
     }
@@ -181,24 +189,22 @@ export class SettingsUIHandler {
     }
 
     _relayKey(url) {
-        return String(url ?? "").trim().replace(/\/+$/, "");
+        return parseRelayUrl(url).href.replace(/\/+$/, "");
     }
 
     _getDraftRelays() {
         const container = this.dom.lists.relays;
         if (!container) return [];
 
-        const urls = [...container.querySelectorAll(".relay-url-input")]
-            .map((input) => input.value.trim())
-            .filter(Boolean);
-        if (urls.length > CONFIG.MAX_RELAYS) {
-            alert(UI_STRINGS.TOO_MANY_RELAYS);
-            return null;
-        }
         const seen = new Set();
         const relays = [];
-
-        for (const url of urls) {
+        for (const row of container.querySelectorAll(".relay-row")) {
+            const url = row.querySelector(".relay-url-input").value.trim();
+            if (!url) continue;
+            if (relays.length >= CONFIG.MAX_RELAYS) {
+                alert(UI_STRINGS.TOO_MANY_RELAYS);
+                return null;
+            }
             if (!this._isValidRelayUrl(url)) {
                 alert(UI_STRINGS.INVALID_WSS);
                 return null;
@@ -211,7 +217,11 @@ export class SettingsUIHandler {
             }
 
             seen.add(key);
-            relays.push(url);
+            relays.push({
+                url,
+                read: row.querySelector(".relay-read").checked,
+                write: row.querySelector(".relay-write").checked,
+            });
         }
 
         return relays;
@@ -273,6 +283,66 @@ export class SettingsUIHandler {
         });
     }
 
+    async _importRelays() {
+        const button = this.dom.buttons.getRelays;
+        const status = this.dom.status.relayImport;
+        if (button.disabled) return;
+        if (typeof window.nostr?.getRelays !== "function") {
+            status.textContent = UI_STRINGS.RELAY_IMPORT_UNSUPPORTED;
+            return;
+        }
+
+        const request = ++this.relayRequest;
+        button.disabled = true;
+        status.textContent = "リレーリストを取得しています……";
+        try {
+            const list = await window.nostr.getRelays();
+            if (request !== this.relayRequest) return;
+            if (!list || typeof list !== "object" || Array.isArray(list)) {
+                status.textContent = UI_STRINGS.RELAY_IMPORT_FAILED;
+                return;
+            }
+            this._mergeRelayList(list);
+        } catch {
+            if (request === this.relayRequest) status.textContent = UI_STRINGS.RELAY_IMPORT_FAILED;
+        } finally {
+            if (request === this.relayRequest) button.disabled = false;
+        }
+    }
+
+    _mergeRelayList(list) {
+        const status = this.dom.status.relayImport;
+        // Merge into the current draft, including edits made while the extension was open.
+        status.textContent = "";
+        const draft = this._getDraftRelays();
+        if (!draft) return;
+        const seen = new Set(draft.map(({ url }) => this._relayKey(url)));
+        const additions = [];
+        let truncated = false;
+        for (const [raw, flags] of Object.entries(list)) {
+            const url = raw.trim();
+            if (!this._isValidRelayUrl(url) || typeof flags?.read !== "boolean" ||
+                typeof flags.write !== "boolean") continue;
+            const key = this._relayKey(url);
+            if (seen.has(key)) continue;
+            if (seen.size >= CONFIG.MAX_RELAYS) {
+                truncated = true;
+                break;
+            }
+            seen.add(key);
+            additions.push({ url, read: flags.read, write: flags.write });
+        }
+        for (const relay of additions) this._appendRelayRow(relay);
+        if (additions.length) {
+            const container = this.dom.lists.relays;
+            container.scrollTop = container.scrollHeight;
+            status.textContent = `${additions.length}件追加しました。「保存」で反映されます。`;
+        } else if (!truncated) {
+            status.textContent = UI_STRINGS.RELAY_IMPORT_EMPTY;
+        }
+        if (truncated) status.textContent += UI_STRINGS.TOO_MANY_RELAYS;
+    }
+
     _addRelay() {
         const input = this.dom.inputs.relay;
         const url = input?.value?.trim();
@@ -291,12 +361,12 @@ export class SettingsUIHandler {
         }
 
         const key = this._relayKey(url);
-        if (relays.some((relay) => this._relayKey(relay) === key)) {
+        if (relays.some((relay) => this._relayKey(relay.url) === key)) {
             alert(UI_STRINGS.DUPLICATE_RELAY);
             return;
         }
 
-        this._appendRelayRow(url);
+        this._appendRelayRow({ url, read: true, write: true });
         input.value = "";
     }
 
@@ -304,12 +374,17 @@ export class SettingsUIHandler {
         const relays = this._getDraftRelays();
         if (!relays) return;
 
-        this.storage.saveRelays(relays);
-        this.updateRelayList({ resetDraft: true });
-        alert(UI_STRINGS.SAVE_RELAY_SUCCESS);
-        this.ui.toggleSettingsPanel(false);
+        try {
+            this.storage.saveRelays(relays);
+        } catch {
+            alert(UI_STRINGS.SETTINGS_SAVE_FAILED);
+            return;
+        }
         this.client.connect();
         this.client.startSubscriptions();
+        this.updateRelayList({ resetDraft: true });
+        this.ui.toggleSettingsPanel(false);
+        alert(UI_STRINGS.SAVE_RELAY_SUCCESS);
     }
 
     _addNgWord() {
@@ -382,6 +457,7 @@ export class UIManager {
         this.events = [];
         this.timelineEventIds = new Set();
         this.homeLoading = false;
+        this.hasReadRelay = true;
         this.referencedEvents = new Map();
         this.profilePubkey = null;
         this.iconPubkey = null;
@@ -399,7 +475,7 @@ export class UIManager {
         this.settingsHandler.syncComposerSide();
         this.settingsHandler.syncViewer({ resetInput: true });
         this._setupListeners();
-        this.settingsHandler.updateRelayList();
+        this.settingsHandler.updateRelayList({ resetDraft: true });
         this.settingsHandler.updateNgList();
         this.settingsHandler.updateBlockedPubkeyList();
     }
@@ -427,6 +503,7 @@ export class UIManager {
                 savePublicKey: $("btnSavePublicKey"),
                 getPublicKey: $("btnGetPublicKey"),
                 removePublicKey: $("btnRemovePublicKey"),
+                getRelays: $("btnGetRelays"),
                 addRelay: $("btnAddRelay"),
                 saveRelays: $("btnSaveRelays"),
                 addNg: $("btnAddNgWord"),
@@ -456,6 +533,7 @@ export class UIManager {
             },
             status: {
                 publicKey: $("publicKeyStatus"),
+                relayImport: $("relayImportStatus"),
                 follow: $("followStatus"),
                 mute: $("muteStatus"),
             },
@@ -709,6 +787,7 @@ export class UIManager {
         }
         if (!open) {
             this.settingsHandler.keyRequest++;
+            this.settingsHandler.relayRequest++;
             button?.focus();
         }
         panel.inert = !open;
@@ -814,7 +893,24 @@ export class UIManager {
             Boolean(this.profilePubkey || this.threadRootId || this.dom.timeline?.children?.length);
     }
 
-    resetHome() {
+    resetHome(hasReader = true) {
+        if (this.hasReadRelay !== hasReader) {
+            this.hasReadRelay = hasReader;
+            this.eventBuffer = [];
+            this.events = [];
+            this.timelineEventIds.clear();
+            this.referencedEvents.clear();
+            for (const view of [this.dom.timeline, this.dom.profileTimeline]) {
+                if (!view) continue;
+                view.classList.toggle("no-read-relay", !hasReader);
+                view.textContent = hasReader ? "" : UI_STRINGS.NO_READ_RELAY;
+            }
+            if (hasReader && this.threadRootId) {
+                this.client.requestEvents([this.threadRootId], { priority: true });
+                this.client.requestThread(this.threadRootId);
+            }
+        }
+        if (!hasReader) return;
         // Make room for older follow notes even when the previous home cache was full.
         this.eventBuffer = this.eventBuffer.filter((item) => item.profile);
         this.events = this.events.filter((event) =>
@@ -925,7 +1021,7 @@ export class UIManager {
     }
 
     renderEvent(ev) {
-        if (!ev?.id) return;
+        if (!this.hasReadRelay || !ev?.id) return;
 
         if (!this._storeEvent(ev)) return;
         const home = this.client.matchesHomeAuthor(ev.pubkey);
@@ -973,6 +1069,7 @@ export class UIManager {
     }
     
     rerenderTimelines({ preserveScroll = false } = {}) {
+        if (!this.hasReadRelay) return;
         const timeline = this.dom.timeline;
         const scrollLeft = timeline?.scrollLeft;
         const atLatest = this._captureScrollState(timeline)?.atRight;
@@ -1051,6 +1148,7 @@ export class UIManager {
     }
 
     _renderProfileTimeline(events, { openAtLatest = false } = {}) {
+        if (!this.hasReadRelay) return;
         const view = this.dom.profileTimeline;
         if (!view) return;
 

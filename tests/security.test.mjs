@@ -29,12 +29,12 @@ const newStorage = () => {
 
 function harness(t, count = 1) {
     const storage = newStorage();
-    storage.saveRelays([]);
     const validator = new EventValidator(storage, { now });
     const client = new NostrClient(storage, validator, { now });
     // Keep the cooperative drain's time budget deterministic for direct drains in these tests.
     client.inbox.now = () => 0;
     const sockets = Array.from({ length: count }, (_, index) => ({
+        _read: true,
         _relayUrl: "wss://test-" + index + ".invalid",
         readyState: WebSocket.OPEN,
         sent: [],
@@ -42,7 +42,11 @@ function harness(t, count = 1) {
         close() { this.readyState = WebSocket.CLOSED; },
     }));
     client.sockets = sockets;
-    t.after(() => client.connect());
+    storage.saveRelays(sockets.map((ws) => ({ url: ws._relayUrl, read: true, write: true })));
+    t.after(() => {
+        storage.saveRelays([]);
+        client.connect();
+    });
     return { storage, client, validator, sockets, socket: sockets[0] };
 }
 
@@ -181,6 +185,7 @@ test("V-03 automatic and interactive queues stay bounded offline and during reco
     client._drainOneShotSubscriptionQueue();
     assert.equal(client.oneShotSubscriptionFilters.size, CONFIG.MAX_ONE_SHOT_SUBSCRIPTIONS);
     assert.ok(requestId(socket, "thread-"));
+    client.storage.saveRelays([]);
     client.connect();
     client.connect();
     assert.ok(client.oneShotSubscriptionQueue.length <= CONFIG.MAX_ONE_SHOT_QUEUE_SIZE);
@@ -197,6 +202,7 @@ test("V-03 offline batch cap and reconnect discard leave no orphan pending keys"
     client.sockets = [socket];
     client._drainOneShotSubscriptionQueue();
     for (let i = total + 1; i <= total + 10; i++) client.requestThread(testId(i));
+    client.storage.saveRelays([]);
     client.connect();
     assert.equal(client.oneShotSubscriptionQueue.length, CONFIG.MAX_ONE_SHOT_QUEUE_SIZE);
     assert.equal(client.pendingOneShotKeys.size, CONFIG.MAX_ONE_SHOT_QUEUE_SIZE);

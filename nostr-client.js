@@ -59,9 +59,15 @@ export class NostrClient {
         this.onListStatus = null;
     }
 
-    _createSocket(url) {
+    _activeRelays() {
+        return this.storage.getRelays().slice(0, CONFIG.MAX_RELAYS)
+            .filter(({ read, write }) => read === true || write === true);
+    }
+
+    _createSocket({ url, read }) {
         const ws = new WebSocket(url);
         ws._relayUrl = url;
+        ws._read = read === true;
         ws._intentionalClose = false;
         this._attachSocketListeners(ws);
         return ws;
@@ -75,7 +81,8 @@ export class NostrClient {
             this._clearReconnectTimer(ws._relayUrl);
             this._notifyStatus();
 
-            // A list started by the first open socket also waits for the other configured relays.
+            if (!ws._read) return;
+            // Lists wait for connecting readers as well as the first open reader.
             for (const [id, sub] of this.oneShotSubscriptionFilters) {
                 if (sub.request.listKind && sub.sockets.has(ws)) {
                     this._sendOneShot(id, sub.data, ws);
@@ -137,6 +144,7 @@ export class NostrClient {
         this.inbox.clear();
         this._clearReconnectTimers();
         this.reconnectAttempts.clear();
+        this.seenProfileEventIds.clear();
         this._clearRequestCaches();
 
         const oldSockets = this.sockets;
@@ -146,11 +154,11 @@ export class NostrClient {
             ws.close();
         });
 
-        this.storage.getRelays().slice(0, CONFIG.MAX_RELAYS).forEach((url) => {
+        this._activeRelays().forEach((relay) => {
             try {
-                this.sockets.push(this._createSocket(url));
+                this.sockets.push(this._createSocket(relay));
             } catch (err) {
-                console.error("Failed to create relay socket:", url, err);
+                console.error("Failed to create relay socket:", relay.url, err);
             }
         });
     }
@@ -189,7 +197,7 @@ export class NostrClient {
     }
 
     _scheduleReconnect(url) {
-        if (!this.storage.getRelays().includes(url)) return;
+        if (!this._activeRelays().some((relay) => relay.url === url)) return;
         if (this.reconnectTimers.has(url)) return;
 
         const attempts = this.reconnectAttempts.get(url) ?? 0;
@@ -207,7 +215,8 @@ export class NostrClient {
     }
 
     _reconnect(url) {
-        if (!this.storage.getRelays().includes(url)) return;
+        const relay = this._activeRelays().find((item) => item.url === url);
+        if (!relay) return;
 
         const alreadyOpen = this.sockets.some(
             (socket) =>
@@ -221,7 +230,7 @@ export class NostrClient {
         this._clearRequestCaches();
 
         try {
-            this.sockets.push(this._createSocket(url));
+            this.sockets.push(this._createSocket(relay));
         } catch (err) {
             console.error("Failed to reconnect relay:", url, err);
         }
@@ -279,7 +288,12 @@ export class NostrClient {
         this.subId = null;
         this.seenEventIds.clear();
         this.followPubkeys.clear();
-        this.onHomeReset?.();
+        const hasReader = this.sockets.some((ws) => ws._read);
+        this.onHomeReset?.(hasReader);
+        if (!hasReader) {
+            this._setListStatus("follow", this.viewer.timelineMode === "follow" ? "failed" : "off");
+            return;
+        }
         this.homeLoading = true;
         this.onHomeLoading?.(true);
 
@@ -311,7 +325,7 @@ export class NostrClient {
         if (this.homeLoading) {
             // Await initial history on open and connecting relays, including each author chunk.
             for (const ws of this.sockets) {
-                if ([WebSocket.OPEN, WebSocket.CONNECTING].includes(ws.readyState) && this.homeFilters.size) {
+                if (ws._read && this.homeFilters.size && [WebSocket.OPEN, WebSocket.CONNECTING].includes(ws.readyState)) {
                     this.homeHistoryPending.set(ws, new Set(this.homeFilters.keys()));
                 }
             }
@@ -344,7 +358,7 @@ export class NostrClient {
     }
 
     _sendTextSubscription(ws) {
-        if (ws.readyState !== WebSocket.OPEN) return;
+        if (!ws._read || ws.readyState !== WebSocket.OPEN) return;
         const since = Math.max(0, Math.floor(this.now() / 1000) - CONFIG.NOSTR_REQ_SINCE_SECONDS_AGO);
         const active = new Map();
         this.homeSubscriptions.set(ws, active);
@@ -368,7 +382,7 @@ export class NostrClient {
         if (this.pendingOneShotKeys.has(pendingKey)) return;
         if (!key || this.pendingOneShotKeys.size >= CONFIG.MAX_PENDING_ONE_SHOT_KEYS ||
             this.oneShotSubscriptionQueue.length >= CONFIG.MAX_ONE_SHOT_QUEUE_SIZE ||
-            !this.sockets.some((ws) => [WebSocket.OPEN, WebSocket.CONNECTING].includes(ws.readyState))) {
+            !this._hasAvailableReader()) {
             this._setListStatus(type, "failed");
             return;
         }
@@ -505,7 +519,7 @@ export class NostrClient {
 
     _drainOneShotSubscriptionQueue() {
         if (this.oneShotSubscriptionQueue.length === 0) return;
-        const sockets = this.sockets.filter((ws) => ws.readyState === WebSocket.OPEN);
+        const sockets = this.sockets.filter((ws) => ws._read && ws.readyState === WebSocket.OPEN);
         if (sockets.length === 0) return;
 
         while (
@@ -522,7 +536,7 @@ export class NostrClient {
         const { type, keys, cache, cacheLimit } = request;
         if (request.listKind) {
             clearTimeout(request.queueTimer);
-            sockets = [...sockets, ...this.sockets.filter((ws) => ws.readyState === WebSocket.CONNECTING)];
+            sockets = [...sockets, ...this.sockets.filter((ws) => ws._read && ws.readyState === WebSocket.CONNECTING)];
         }
         const subId = `${type}-${this.profileReqSerial += 1}`;
         const timer = setTimeout(() => {
@@ -619,7 +633,7 @@ export class NostrClient {
         const subId = this.activeProfileNotesSubId ?? this.profileNotesSubId;
         if (subId) {
             this.sockets.forEach((ws) => {
-                if (ws.readyState === WebSocket.OPEN) {
+                if (ws._read && ws.readyState === WebSocket.OPEN) {
                     ws.send(JSON.stringify(["CLOSE", subId]));
                 }
             });
@@ -631,9 +645,13 @@ export class NostrClient {
         this.seenProfileEventIds.clear();
     }
 
+    _hasAvailableReader() {
+        return this.sockets.some((ws) => ws._read &&
+            (ws.readyState === WebSocket.OPEN || ws.readyState === WebSocket.CONNECTING));
+    }
+
     isReferencePending(id) {
-        return this.pendingOneShotKeys.has(`refs:${id}`) &&
-            this.sockets.some((ws) => ws.readyState === WebSocket.OPEN || ws.readyState === WebSocket.CONNECTING);
+        return this.pendingOneShotKeys.has(`refs:${id}`) && this._hasAvailableReader();
     }
 
     requestEvents(ids, { priority = false } = {}) {
@@ -647,7 +665,7 @@ export class NostrClient {
     }
 
     _sendProfileNotesSubscription(ws, previousSubId = null) {
-        if (ws.readyState !== WebSocket.OPEN) return;
+        if (!ws._read || ws.readyState !== WebSocket.OPEN) return;
         if (!this.profileNotesPubkey) return;
         if (!this.profileNotesSubId) {
             this.profileNotesSubId = `profile-notes-${this.profileReqSerial += 1}`;
@@ -898,6 +916,7 @@ export class NostrClient {
                 return;
             }
 
+            if (!ws._read) return;
             if (type === "EOSE" || type === "CLOSED") {
                 if (typeof subId === "string") this._settleHomeHistory(ws, subId);
                 if (type === "CLOSED") this.homeSubscriptions.get(ws)?.delete(subId);
@@ -1054,7 +1073,7 @@ export class NostrClient {
 
         const { signer, pubkey } = await this._getSigner();
         const relayUrl = target._relayUrl ||
-            this.sockets.find((ws) => ws.readyState === WebSocket.OPEN)?._relayUrl || "";
+            this.sockets.find((ws) => ws._read && ws.readyState === WebSocket.OPEN)?._relayUrl || "";
         const event = {
             kind: NOSTR_KINDS.REPOST,
             content: "",
@@ -1077,7 +1096,20 @@ export class NostrClient {
         if (registered && registered !== pubkey) throw new Error(UI_STRINGS.SIGNER_MISMATCH);
     }
 
+    _requireWriteSockets() {
+        // Signing is asynchronous. Check the saved permissions and live sockets each time.
+        const writers = new Set(this.storage.getRelays()
+            .filter((relay) => relay.write === true)
+            .map((relay) => relay.url));
+        if (!writers.size) throw new Error(UI_STRINGS.NO_WRITE_RELAY);
+        const sockets = this.sockets.filter((ws) =>
+            ws.readyState === WebSocket.OPEN && writers.has(ws._relayUrl));
+        if (!sockets.length) throw new Error(UI_STRINGS.NO_CONNECTED_WRITE_RELAY);
+        return sockets;
+    }
+
     async _getSigner() {
+        this._requireWriteSockets();
         const signer = window.nostr;
         if (typeof signer?.getPublicKey !== "function" || typeof signer.signEvent !== "function") {
             throw new Error(UI_STRINGS.NIP07_REQUIRED);
@@ -1094,6 +1126,7 @@ export class NostrClient {
     async _signAndBroadcast(signer, event) {
         if (!this.validator.isUnsignedEventValid(event)) throw new Error(UI_STRINGS.INVALID_CONTENT);
         const expected = { ...event, tags: event.tags.map((tag) => [...tag]) };
+        this._requireWriteSockets();
         const returned = await signer.signEvent(event);
         if (!returned || typeof returned !== "object" || Array.isArray(returned)) {
             throw new Error(UI_STRINGS.INVALID_SIGNED_EVENT);
@@ -1160,13 +1193,20 @@ export class NostrClient {
 
         const data = JSON.stringify(["EVENT", event]);
 
-        const openSockets = this.sockets.filter((ws) => {
-            return ws.readyState === WebSocket.OPEN;
-        });
-
-        if (openSockets.length === 0) {
-            throw new Error(UI_STRINGS.NO_RELAY);
+        // WebSocket responses arrive asynchronously. Only successful sends can earn an OK.
+        const expectedSockets = new Set();
+        const expectedRelays = new Set();
+        let sendError;
+        for (const ws of this._requireWriteSockets()) {
+            try {
+                ws.send(data);
+                expectedSockets.add(ws);
+                expectedRelays.add(ws._relayUrl);
+            } catch (err) {
+                sendError = err instanceof Error ? err : new Error(String(err));
+            }
         }
+        if (!expectedSockets.size) throw sendError;
 
         let resolveAck;
         let rejectAck;
@@ -1175,12 +1215,6 @@ export class NostrClient {
             resolveAck = resolve;
             rejectAck = reject;
         });
-
-        const expectedRelays = new Set(
-            openSockets.map((ws) => {
-                return ws._relayUrl ?? "unknown";
-            })
-        );
 
         const timer = setTimeout(() => {
             const pending = this.pendingEventAcks.get(eventId);
@@ -1202,28 +1236,13 @@ export class NostrClient {
 
         this.pendingEventAcks.set(eventId, {
             expectedRelays,
-            expectedSockets: new Set(openSockets),
+            expectedSockets,
             responses: new Map(),
             timer,
             promise,
             resolve: resolveAck,
             reject: rejectAck,
         });
-
-        openSockets.forEach((ws) => {
-        try {
-            ws.send(data);
-        } catch (err) {
-            this._recordEventAck(
-                eventId,
-                ws._relayUrl ?? "",
-                false,
-                err instanceof Error
-                    ? err.message
-                    : String(err)
-        );
-    }
-});
 
         return promise;
     }
