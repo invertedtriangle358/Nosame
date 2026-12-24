@@ -1299,6 +1299,13 @@ body.is-resizing-composer {
     cursor: copy;
 }
 
+.profile-icon-fallback img {
+    border-radius: inherit;
+    border: 3px solid var(--c-white);
+    box-sizing: border-box;
+}
+
+.profile-icon-fallback img,
 .profile-icon-fallback svg {
     display: block;
     width: 100%;

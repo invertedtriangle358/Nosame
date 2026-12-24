@@ -4,6 +4,8 @@ import { NostrCodec } from "./nostr-codec.js";
 import { profileIconSvg } from "./profile-icon.js";
 import { normalizeProfilePictureUrl, parseRelayUrl } from "./nostr-stores.js";
 
+const DEVELOPER_PUBKEY = NostrCodec.fromNpub("npub10hqkwugj7p027j250qr9gwcuqpkwxftj0rjjk8y6hlmryu8dwp8s2runf2");
+
 const NOTE_ACTION_LABELS = {
     reaction: { label: "リアクション", completed: "リアクション済み" },
     reply: { label: "返答" },
@@ -101,8 +103,10 @@ export class SettingsUIHandler {
     }
 
     _updateViewer(changes) {
+        const previous = this.client.viewer.pubkey;
         try {
             this.client.updateViewerSettings(changes);
+            if (previous !== this.client.viewer.pubkey) this.cancelRelayImport();
         } catch {
             alert(UI_STRINGS.SETTINGS_SAVE_FAILED);
         }
@@ -158,7 +162,7 @@ export class SettingsUIHandler {
             return;
         }
 
-        this.dom.buttons.getRelays.disabled = false;
+        this.cancelRelayImport();
         this.dom.status.relayImport.textContent = "";
         container.innerHTML = "";
         this.storage.getRelays().forEach((relay) => this._appendRelayRow(relay));
@@ -299,11 +303,61 @@ export class SettingsUIHandler {
         });
     }
 
+    cancelRelayImport() {
+        if (!this.dom.buttons.getRelays?.disabled) return;
+        this.relayRequest++;
+        this.client.cancelRelayList();
+        this.dom.buttons.getRelays.disabled = false;
+        this.dom.status.relayImport.textContent = "";
+    }
+
+    async _extensionRequest(method) {
+        // A pending extension prompt must not block results from the other source indefinitely.
+        let timer;
+        try {
+            return await Promise.race([
+                window.nostr[method](),
+                new Promise((_, reject) => {
+                    timer = setTimeout(reject, CONFIG.ONE_SHOT_SUBSCRIPTION_TIMEOUT_MS);
+                }),
+            ]);
+        } finally {
+            clearTimeout(timer);
+        }
+    }
+
+    async _extensionRelays() {
+        if (typeof window.nostr?.getRelays !== "function") return [];
+        const list = await this._extensionRequest("getRelays");
+        if (!list || typeof list !== "object" || Array.isArray(list)) throw new Error("Invalid relay list");
+        return Object.entries(list);
+    }
+
+    async _publicRelays(request) {
+        let key = this.client.viewer.pubkey;
+        if (!key) {
+            if (typeof window.nostr?.getPublicKey !== "function") return [];
+            key = NostrCodec.normalizePubkey(await this._extensionRequest("getPublicKey"));
+            if (request !== this.relayRequest) return [];
+        }
+        const tags = await this.client.requestRelayList(key);
+        if (!tags) throw new Error("Relay list unavailable");
+        const entries = [];
+        for (const tag of tags) {
+            const [name, url, marker] = tag;
+            if (name !== "r" || !url || tag.length > 3) continue;
+            if (marker !== undefined && marker !== "read" && marker !== "write") continue;
+            entries.push([url, { read: marker !== "write", write: marker !== "read" }]);
+        }
+        return entries;
+    }
+
     async _importRelays() {
         const button = this.dom.buttons.getRelays;
         const status = this.dom.status.relayImport;
         if (button.disabled) return;
-        if (typeof window.nostr?.getRelays !== "function") {
+        if (!this.client.viewer.pubkey && typeof window.nostr?.getPublicKey !== "function" &&
+            typeof window.nostr?.getRelays !== "function") {
             status.textContent = UI_STRINGS.RELAY_IMPORT_UNSUPPORTED;
             return;
         }
@@ -312,13 +366,15 @@ export class SettingsUIHandler {
         button.disabled = true;
         status.textContent = "リレーリストを取得しています……";
         try {
-            const list = await window.nostr.getRelays();
+            // Keep the extension's explicit settings ahead of public tags regardless of response order.
+            const results = await Promise.allSettled([this._extensionRelays(), this._publicRelays(request)]);
             if (request !== this.relayRequest) return;
-            if (!list || typeof list !== "object" || Array.isArray(list)) {
-                status.textContent = UI_STRINGS.RELAY_IMPORT_FAILED;
-                return;
-            }
-            this._mergeRelayList(list);
+            const entries = results.flatMap((result) => result.status === "fulfilled" ? result.value : []);
+            const failed = results.map((result) => result.status === "rejected");
+            const warning = failed[0] && failed[1] ? UI_STRINGS.RELAY_IMPORT_FAILED
+                : failed[0] ? UI_STRINGS.EXTENSION_RELAYS_FAILED
+                : failed[1] ? UI_STRINGS.PUBLIC_RELAYS_FAILED : "";
+            this._mergeRelayList(entries, warning);
         } catch {
             if (request === this.relayRequest) status.textContent = UI_STRINGS.RELAY_IMPORT_FAILED;
         } finally {
@@ -326,7 +382,7 @@ export class SettingsUIHandler {
         }
     }
 
-    _mergeRelayList(list) {
+    _mergeRelayList(entries, warning) {
         const status = this.dom.status.relayImport;
         // Merge into the current draft, including edits made while the extension was open.
         status.textContent = "";
@@ -335,10 +391,12 @@ export class SettingsUIHandler {
         const seen = new Set(draft.map(({ url }) => this._relayKey(url)));
         const additions = [];
         let truncated = false;
-        for (const [raw, flags] of Object.entries(list)) {
+        let hasValidRelay = false;
+        for (const [raw, flags] of entries) {
             const url = raw.trim();
             if (!this._isValidRelayUrl(url) || typeof flags?.read !== "boolean" ||
                 typeof flags.write !== "boolean") continue;
+            hasValidRelay = true;
             const key = this._relayKey(url);
             if (seen.has(key)) continue;
             if (seen.size >= CONFIG.MAX_RELAYS) {
@@ -351,10 +409,13 @@ export class SettingsUIHandler {
         for (const relay of additions) this._appendRelayRow(relay);
         if (additions.length) {
             status.textContent = `${additions.length}件追加しました。「保存」で反映されます。`;
+        } else if (!hasValidRelay) {
+            if (!warning) status.textContent = UI_STRINGS.RELAY_IMPORT_MISSING;
         } else if (!truncated) {
             status.textContent = UI_STRINGS.RELAY_IMPORT_EMPTY;
         }
         if (truncated) status.textContent += UI_STRINGS.TOO_MANY_RELAYS;
+        status.textContent += warning;
         status.scrollIntoView({ block: "nearest" });
     }
 
@@ -808,7 +869,7 @@ export class UIManager {
         }
         if (!open) {
             this.settingsHandler.keyRequest++;
-            this.settingsHandler.relayRequest++;
+            this.settingsHandler.cancelRelayImport();
             button?.focus();
         }
         panel.inert = !open;
@@ -1592,7 +1653,11 @@ export class UIManager {
         const url = profile && this.storage.getLoadExternalProfileImages() ?
             normalizeProfilePictureUrl(profile.picture) : "";
         if (this.profilePubkey && this.iconPubkey !== this.profilePubkey) {
-            fallback.innerHTML = profileIconSvg(this.profilePubkey);
+            const developer = this.profilePubkey === DEVELOPER_PUBKEY;
+            fallback.innerHTML = developer
+                ? '<img src="favicon-256x256.png" alt="" draggable="false">'
+                : profileIconSvg(this.profilePubkey);
+            fallback.title = fallback.ariaLabel = developer ? "野雨の開発者の公開鍵をコピー" : "公開鍵をコピー";
             this.iconPubkey = this.profilePubkey;
         }
         const current = icon.getAttribute("src");

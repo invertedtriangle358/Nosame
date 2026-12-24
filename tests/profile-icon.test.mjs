@@ -108,3 +108,39 @@ test("profile refreshes reuse the SVG and late image callbacks cannot replace an
     assert.equal(renders, 2);
     assert.equal(requests.length, 2);
 });
+
+test("only the developer key uses the local 256px favicon as the profile fallback", () => {
+    const developer = NostrCodec.fromNpub("npub10hqkwugj7p027j250qr9gwcuqpkwxftj0rjjk8y6hlmryu8dwp8s2runf2");
+    const picture = "https://images.invalid/avatar.png";
+    let enabled = false;
+    const icon = {
+        getAttribute() { return this.src; },
+        removeAttribute() { delete this.src; },
+    };
+    const iconFallback = {};
+    const ui = new UIManager({}, { getLoadExternalProfileImages: () => enabled },
+        { getProfile: () => ({ picture, displayName: "野雨の開発者" }) });
+    ui.dom.profile = { icon, iconFallback };
+    ui.profilePubkey = developer;
+    ui.refreshProfilePicture();
+    assert.equal(icon.src, undefined);
+    assert.match(iconFallback.innerHTML, /src="favicon-256x256\.png"/);
+    assert.match(iconFallback.ariaLabel, /開発者/);
+    assert.equal(iconFallback.hidden, false);
+
+    enabled = true;
+    ui.refreshProfilePicture();
+    assert.equal(icon.src, picture);
+    icon.onload();
+    assert.equal(icon.hidden, false);
+    assert.equal(iconFallback.hidden, true);
+    icon.onerror();
+    assert.equal(iconFallback.hidden, false);
+    assert.match(iconFallback.innerHTML, /src="favicon-256x256\.png"/);
+
+    enabled = false;
+    ui.profilePubkey = developer.slice(0, -1) + "0";
+    ui.refreshProfilePicture();
+    assert.equal(iconFallback.innerHTML, profileIconSvg(ui.profilePubkey));
+    assert.equal(iconFallback.ariaLabel, "公開鍵をコピー");
+});

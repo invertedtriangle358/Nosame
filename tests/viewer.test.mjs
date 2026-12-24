@@ -672,7 +672,7 @@ test("settings focus stays inside the panel, skips hidden filters, and returns t
         buttons: { openMenu, closeMenu }, inputs: {}, profile: {},
         panels: { settings: panel, backdrop: { ...control(), classList: { toggle() {} } } },
     };
-    ui.settingsHandler = { setupListeners() {}, keyRequest: 0 };
+    ui.settingsHandler = { setupListeners() {}, keyRequest: 0, cancelRelayImport: t.mock.fn() };
     ui._syncRoute = () => {};
     ui._setupListeners();
     ui.toggleSettingsPanel(true);
@@ -687,6 +687,7 @@ test("settings focus stays inside the panel, skips hidden filters, and returns t
     tab(true);
     assert.equal(document.activeElement, umbrella);
     listeners.keydown({ key: "Escape" });
+    assert.equal(ui.settingsHandler.cancelRelayImport.mock.callCount(), 1);
     assert.equal(document.activeElement, openMenu);
     assert.equal(panel.inert, true);
     assert.equal(background.inert, false);
