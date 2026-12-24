@@ -32,10 +32,17 @@
 }
 
 [data-theme="dark"] .menu-toggle,
-[data-theme="dark"] .note .meta .pubkey,
 [data-theme="dark"] .profile-name,
 [data-theme="dark"] .profile-bio {
     color: #eef3ff;
+}
+
+[data-theme="dark"] .note .content {
+    color: #b5c3d3;
+}
+
+[data-theme="dark"] .note .meta .pubkey {
+    color: #5d98ba;
 }
 
 [data-theme="dark"] .content .alert-eew {
