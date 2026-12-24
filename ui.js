@@ -4,6 +4,8 @@ import { NostrCodec } from "./nostr-codec.js";
 import { profileIconSvg } from "./profile-icon.js";
 import { normalizeProfilePictureUrl, parseRelayUrl } from "./nostr-stores.js";
 
+const DEVELOPER_PUBKEY = NostrCodec.fromNpub("npub10hqkwugj7p027j250qr9gwcuqpkwxftj0rjjk8y6hlmryu8dwp8s2runf2");
+
 const NOTE_ACTION_LABELS = {
     reaction: { label: "リアクション", completed: "リアクション済み" },
     reply: { label: "返答" },
@@ -1651,7 +1653,11 @@ export class UIManager {
         const url = profile && this.storage.getLoadExternalProfileImages() ?
             normalizeProfilePictureUrl(profile.picture) : "";
         if (this.profilePubkey && this.iconPubkey !== this.profilePubkey) {
-            fallback.innerHTML = profileIconSvg(this.profilePubkey);
+            const developer = this.profilePubkey === DEVELOPER_PUBKEY;
+            fallback.innerHTML = developer
+                ? '<img src="favicon-256x256.png" alt="" draggable="false">'
+                : profileIconSvg(this.profilePubkey);
+            fallback.title = fallback.ariaLabel = developer ? "野雨の開発者の公開鍵をコピー" : "公開鍵をコピー";
             this.iconPubkey = this.profilePubkey;
         }
         const current = icon.getAttribute("src");
