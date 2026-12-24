@@ -9,15 +9,20 @@ test("V-01 V-06 build runs same-origin scripts and fonts with restrictive CSP", 
     const js = await readFile(new URL("dist/main.js", root), "utf8");
     const css = await readFile(new URL("dist/style.css", root), "utf8");
     assert.match(html, /http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; font-src 'self';/);
+    assert.match(html, /manifest-src 'self';/);
     assert.match(html, /connect-src wss:; object-src 'none'; base-uri 'none'; form-action 'none'/);
     assert.match(html, /<meta name="referrer" content="no-referrer"/);
     assert.doesNotMatch(html, /unsafe-inline|unsafe-eval|fonts\.(?:googleapis|gstatic)|<script[^>]*src="https?:/);
     assert.doesNotMatch(js, /esm\.sh|from\s*["']nostr-tools/);
     assert.match(css, /url\(["']?\.?\/?fonts\//);
     assert.doesNotMatch(css, /url\(["']?https?:/);
-    assert.match(html, /<link rel="icon" type="image\/svg\+xml" href="favicon\.svg"/);
-    const icon = await readFile(new URL("dist/favicon.svg", root), "utf8");
-    assert.equal(icon, await readFile(new URL("favicon.svg", root), "utf8"));
+    for (const file of [
+        "manifest.json", "favicon.svg", "favicon.ico", "favicon-32x32.png",
+        "favicon-96x96.png", "apple-touch-icon.png", "favicon-192x192.png",
+        "favicon-256x256.png", "favicon-512x512.png",
+    ]) {
+        assert.deepEqual(await readFile(new URL("dist/" + file, root)), await readFile(new URL(file, root)));
+    }
     assert.match(html, /id="timelineLoader"[^>]*role="status" hidden/);
     assert.match(css, /prefers-reduced-motion/);
     const licenses = await readdir(new URL("dist/licenses/", root));
@@ -31,5 +36,10 @@ test("V-10 the Pages workflow pins actions and deploys only after verification",
     assert.match(workflow, /npm ci[\s\S]*npm test[\s\S]*npm audit --audit-level=high[\s\S]*npm run build[\s\S]*npm run test:build[\s\S]*path: dist/);
     assert.match(workflow, /deploy:[\s\S]*needs: verify[\s\S]*pages: write[\s\S]*id-token: write/);
     const files = await readdir(new URL("dist/", root));
-    assert.deepEqual(files.sort(), ["THIRD-PARTY-NOTICES.txt", "favicon.svg", "fonts", "index.html", "licenses", "main.js", "style.css"]);
+    assert.deepEqual(files.sort(), [
+        "THIRD-PARTY-NOTICES.txt", "apple-touch-icon.png", "favicon-192x192.png",
+        "favicon-256x256.png", "favicon-32x32.png", "favicon-512x512.png",
+        "favicon-96x96.png", "favicon.ico", "favicon.svg", "fonts",
+        "index.html", "licenses", "main.js", "manifest.json", "style.css",
+    ]);
 });
