@@ -49,6 +49,15 @@ export class SettingsUIHandler {
         btn.addBlockedPubkey?.addEventListener("click", () => this._addBlockedPubkey());
         btn.saveBlockedPubkeys?.addEventListener("click", () => this._saveBlockedPubkeys());
 
+        inputs.darkMode?.addEventListener("change", () => {
+            try {
+                this.storage.saveDarkMode(inputs.darkMode.checked);
+            } catch {
+                alert(UI_STRINGS.SETTINGS_SAVE_FAILED);
+            }
+            this.syncDarkMode();
+        });
+
         this.dom.inputs.composerSide?.addEventListener("change", (event) => {
             this.storage.saveComposerSide(event.target.value);
             this.syncComposerSide();
@@ -124,6 +133,13 @@ export class SettingsUIHandler {
     syncProfileImageToggle() {
         if (!this.dom.inputs.loadExternalProfileImages) return;
         this.dom.inputs.loadExternalProfileImages.checked = this.storage.getLoadExternalProfileImages();
+    }
+
+    syncDarkMode() {
+        const enabled = this.storage.getDarkMode();
+        this.dom.inputs.darkMode.checked = enabled;
+        this.dom.root.dataset.theme = enabled ? "dark" : "light";
+        this.dom.themeColor.content = getComputedStyle(this.dom.root).getPropertyValue("--c-bg-main").trim();
     }
 
     syncComposerSide() {
@@ -472,6 +488,7 @@ export class UIManager {
         this.defaultComposePlaceholder = this.dom.inputs.compose?.getAttribute("placeholder") ?? "";
         this.settingsHandler = new SettingsUIHandler(this.dom, this.storage, this.client, this);
 
+        this.settingsHandler.syncDarkMode();
         this.settingsHandler.syncComposerSide();
         this.settingsHandler.syncViewer({ resetInput: true });
         this._setupListeners();
@@ -484,6 +501,8 @@ export class UIManager {
         const $ = (id) => document.getElementById(id);
 
         this.dom = {
+            root: document.documentElement,
+            themeColor: document.querySelector('meta[name="theme-color"]'),
             main: $("appMain"),
             composerResizeHandle: $("composerResizeHandle"),
             timeline: $("timeline"),
@@ -521,6 +540,7 @@ export class UIManager {
                 relay: $("relayInput"),
                 ng: $("ngWordInput"),
                 blockedPubkey: $("blockedPubkeyInput"),
+                darkMode: $("darkModeInput"),
                 composerSide: $("composerSideInput"),
                 hideContentWarnings: $("hideContentWarningsInput"),
                 loadExternalProfileImages: $("loadExternalProfileImagesInput"),
@@ -557,6 +577,7 @@ export class UIManager {
             this.settingsHandler.updateRelayList({ resetDraft: true });
             this.settingsHandler.updateNgList();
             this.settingsHandler.updateBlockedPubkeyList();
+            this.settingsHandler.syncDarkMode();
             this.settingsHandler.syncContentWarningToggle();
             this.settingsHandler.syncProfileImageToggle();
             this.settingsHandler.syncViewer({ resetInput: true });

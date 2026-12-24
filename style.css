@@ -5,7 +5,7 @@
 ============================== */
 :root {
     --c-bg-main: #5d98ba;
-    --c-bg-card: #5d98ba;
+    --c-bg-card: var(--c-bg-main);
     --c-accent-light: #909dc5;
     --c-accent: #9779b8;
     --c-accent-dark: #465b95;
@@ -20,6 +20,26 @@
     --radius-m: 6px;
     --radius-l: 10px;
     --radius-xl: 12px;
+}
+
+:root[data-theme="dark"] {
+    --c-bg-main: #3a4172;
+}
+
+[data-theme="dark"] h1 {
+    --c-accent: #e4d6ff;
+    --c-accent-dark: #aebfec;
+}
+
+[data-theme="dark"] .menu-toggle,
+[data-theme="dark"] .note .meta .pubkey,
+[data-theme="dark"] .profile-name,
+[data-theme="dark"] .profile-bio {
+    color: #eef3ff;
+}
+
+[data-theme="dark"] .content .alert-eew {
+    color: #ffb3b5;
 }
 
 /* ==============================

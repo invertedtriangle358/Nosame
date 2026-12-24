@@ -305,6 +305,14 @@ export class StorageManager {
         return next;
     }
 
+    getDarkMode() {
+        return this._load("darkMode", false) === true;
+    }
+
+    saveDarkMode(enabled) {
+        this._save("darkMode", enabled === true);
+    }
+
     getComposerSide() {
         return this._load("composerSide", "right") === "left" ? "left" : "right";
     }
