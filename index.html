@@ -3,6 +3,7 @@
 <head>
   <meta charset="utf-8" />
   <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; font-src 'self'; img-src 'self' https:; manifest-src 'self'; connect-src wss:; object-src 'none'; base-uri 'none'; form-action 'none';" />
+  <meta name="theme-color" content="#5d98ba" />
   <meta name="referrer" content="no-referrer" />
   <meta name="viewport" content="width=device-width, initial-scale=1, interactive-widget=resizes-content" />
   <title>野雨 - Nosame -</title>
@@ -163,6 +164,12 @@
             <span class="settings-toggle-slider" aria-hidden="true"></span>
           </label>
           <small id="followStatus" role="status"></small>
+
+          <label class="settings-toggle">
+            <span>暗色に切り替え<small lang="en">Display change to dark mode</small></span>
+            <input id="darkModeInput" type="checkbox" role="switch" />
+            <span class="settings-toggle-slider" aria-hidden="true"></span>
+          </label>
 
           <label class="settings-select">
             <span>投稿欄の位置<small lang="en">Location of the posting field</small></span>

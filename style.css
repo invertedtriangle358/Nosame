@@ -5,7 +5,7 @@
 ============================== */
 :root {
     --c-bg-main: #5d98ba;
-    --c-bg-card: #5d98ba;
+    --c-bg-card: var(--c-bg-main);
     --c-accent-light: #909dc5;
     --c-accent: #9779b8;
     --c-accent-dark: #465b95;
@@ -20,6 +20,33 @@
     --radius-m: 6px;
     --radius-l: 10px;
     --radius-xl: 12px;
+}
+
+:root[data-theme="dark"] {
+    --c-bg-main: #3a4172;
+}
+
+[data-theme="dark"] h1 {
+    --c-accent: #e4d6ff;
+    --c-accent-dark: #aebfec;
+}
+
+[data-theme="dark"] .menu-toggle,
+[data-theme="dark"] .profile-name,
+[data-theme="dark"] .profile-bio {
+    color: #eef3ff;
+}
+
+[data-theme="dark"] .note .content {
+    color: #b5c3d3;
+}
+
+[data-theme="dark"] .note .meta .pubkey {
+    color: #5d98ba;
+}
+
+[data-theme="dark"] .content .alert-eew {
+    color: #ffb3b5;
 }
 
 /* ==============================
@@ -843,20 +870,6 @@ body.is-resizing-composer {
     justify-content: center;
 }
 
-/* ==============================
-   リレーリスト
-============================== */
-.relay-table {
-    display: grid;
-    grid-template-rows: auto minmax(0, 1fr);
-    max-height: 300px;
-}
-
-#relayList {
-    overflow-y: auto;
-    scrollbar-gutter: stable;
-}
-
 .settings-select,
 .settings-toggle {
     display: flex;
@@ -927,6 +940,9 @@ body.is-resizing-composer {
     transform: translateX(22px);
 }
 
+/* ==============================
+   リレーリスト
+============================== */
 .relay-row,
 .relay-heading {
     display: grid;
@@ -936,8 +952,6 @@ body.is-resizing-composer {
 }
 
 .relay-heading {
-    overflow: hidden;
-    scrollbar-gutter: stable;
     padding-bottom: 3px;
     text-align: center;
     font-size: 0.75rem;

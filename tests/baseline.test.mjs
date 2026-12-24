@@ -445,6 +445,45 @@ test("draft relay collection rejects duplicates after trailing slash normalizati
     assert.equal(alerts.length, 1);
 });
 
+test("dark mode defaults to off, switches immediately and persists independently", (t) => {
+    const data = new Map([["composerSide", JSON.stringify("left")]]);
+    const adapter = {
+        getItem: (key) => data.get(key) ?? null,
+        setItem: (key, value) => data.set(key, value),
+    };
+    const darkMode = new EventTarget();
+    const dom = { root: { dataset: {} }, themeColor: {}, buttons: {}, inputs: { darkMode } };
+    const previous = globalThis.getComputedStyle;
+    globalThis.getComputedStyle = (root) => ({
+        getPropertyValue(name) {
+            assert.equal(name, "--c-bg-main");
+            return root.dataset.theme === "dark" ? "#3a4172" : "#5d98ba";
+        },
+    });
+    t.after(() => {
+        if (previous) globalThis.getComputedStyle = previous;
+        else delete globalThis.getComputedStyle;
+    });
+
+    const settings = new SettingsUIHandler(dom, new StorageManager(adapter), {}, {});
+    settings.syncDarkMode();
+    settings.setupListeners();
+    assert.equal(darkMode.checked, false);
+    assert.equal(dom.root.dataset.theme, "light");
+
+    for (const enabled of [true, false]) {
+        darkMode.checked = enabled;
+        darkMode.dispatchEvent(new Event("change"));
+        assert.equal(dom.root.dataset.theme, enabled ? "dark" : "light");
+        assert.equal(dom.themeColor.content, enabled ? "#3a4172" : "#5d98ba");
+        const restored = new StorageManager(adapter);
+        assert.equal(restored.getDarkMode(), enabled);
+        assert.equal(restored.getComposerSide(), "left");
+    }
+    data.set("darkMode", JSON.stringify("true"));
+    assert.equal(new StorageManager(adapter).getDarkMode(), false);
+});
+
 test("composer side defaults to right, switches immediately and restores from storage", () => {
     const data = new Map();
     const adapter = {
