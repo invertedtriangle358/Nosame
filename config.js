@@ -67,10 +67,10 @@ export const CONFIG = {
     EVENT_ACK_TIMEOUT_MS: 10000,
 
     DEFAULT_RELAYS: [
-        "wss://relay-jp.nostr.wirednet.jp",
-        "wss://yabu.me",
-        "wss://r.kojira.io",
-        "wss://nostr.compile-error.net",
+        { url: "wss://relay-jp.nostr.wirednet.jp", read: true, write: true },
+        { url: "wss://yabu.me", read: true, write: true },
+        { url: "wss://r.kojira.io", read: true, write: true },
+        { url: "wss://nostr.compile-error.net", read: true, write: true },
     ],
 };
 
@@ -110,7 +110,9 @@ export const UI_STRINGS = {
     REFERENCE_LOADING: "参照先を取得しています……",
     REFERENCE_FAILED: "参照先を取得できませんでした",
     INVALID_REPOST_TARGET: "拡散できるのは、有効なテキスト投稿です。",
-    NO_RELAY: "接続中のリレーがありません。",
+    NO_READ_RELAY: "読取リレーがありません。\n設定の「接続」で読取を有効にしてください。",
+    NO_WRITE_RELAY: "書込リレーがありません。設定の「接続」で書込を有効にしてください。",
+    NO_CONNECTED_WRITE_RELAY: "接続中の書込リレーがありません。",
     EVENT_REJECTED: "リレーに投稿を拒否されました。",
     EVENT_ACK_TIMEOUT: "リレーから投稿確認が返りませんでした。",
     EVENT_ACK_ABORTED: "リレー接続が再構築されたため、送信確認を中断しました。",

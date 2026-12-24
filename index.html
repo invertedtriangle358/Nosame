@@ -124,7 +124,12 @@
             <button id="btnSaveRelays" type="button">保存</button>
           </div>
 
-          <div id="relayList"></div>
+          <div class="relay-table">
+            <div class="relay-heading" aria-hidden="true">
+              <span>リレーURL</span><span>読取</span><span>書込</span>
+            </div>
+            <div id="relayList"></div>
+          </div>
 
           <div class="relay-add-area">
             <input id="relayInput" type="text" placeholder="wss://example.com" aria-label="リレーURL" />

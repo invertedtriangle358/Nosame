@@ -8,6 +8,7 @@ import { SettingsUIHandler, UIManager } from "../ui.js";
 function createFakeSocket(url = "wss://relay.example") {
     return {
         _relayUrl: url,
+        _read: true,
         readyState: WebSocket.OPEN,
         sent: [],
         send(data) {
@@ -21,7 +22,7 @@ function createFakeSocket(url = "wss://relay.example") {
 
 function createClientFactory(NostrClient) {
     return function createClient({
-        relays = ["wss://relay.example"],
+        relays = [{ url: "wss://relay.example", read: true, write: true }],
         isEventAuthentic = () => true,
         isEventContentSizeAllowed = () => true,
         isContentInvalid = () => false,
@@ -52,7 +53,10 @@ function createRelaySettingsHandler(SettingsUIHandler, values) {
             inputs: {},
             lists: {
                 relays: {
-                    querySelectorAll: () => values.map((value) => ({ value })),
+                    querySelectorAll: () => values.map((value) => ({
+                        querySelector: (selector) => selector === ".relay-url-input"
+                            ? { value } : { checked: true },
+                    })),
                 },
             },
         },
@@ -419,8 +423,8 @@ test("draft relay collection trims empty values and accepts valid wss URLs", () 
     ]);
 
     assert.deepEqual(handler._getDraftRelays(), [
-        "wss://relay.example",
-        "wss://relay2.example",
+        { url: "wss://relay.example", read: true, write: true },
+        { url: "wss://relay2.example", read: true, write: true },
     ]);
 });
 
