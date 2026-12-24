@@ -746,7 +746,8 @@ body.is-resizing-composer {
 }
 
 .settings-section-header button,
-.relay-add-area button,
+.nip07-button,
+#btnAddRelay,
 #btnAddNgWord,
 #btnAddBlockedPubkey {
     padding: 6px 12px;
@@ -769,13 +770,15 @@ body.is-resizing-composer {
     backdrop-filter: blur(6px);
 }
 
-.relay-add-area button,
+.nip07-button,
+#btnAddRelay,
 #btnAddNgWord,
 #btnAddBlockedPubkey {
     background: var(--c-btn-blue);
 }
 
-.relay-add-area button:hover,
+.nip07-button:hover,
+#btnAddRelay:hover,
 #btnAddNgWord:hover,
 #btnAddBlockedPubkey:hover {
     background: var(--c-btn-blue-hover);
@@ -790,21 +793,6 @@ body.is-resizing-composer {
 
 .settings-section input[type="text"] {
     min-width: 0;
-}
-
-#publicKeyInput {
-    padding: 7px 8px;
-    border: 1px solid var(--c-border);
-    border-radius: var(--radius-m);
-    font-size: 1rem;
-}
-
-.key-actions {
-    flex-wrap: wrap;
-}
-
-.key-actions button {
-    background: var(--c-btn-blue);
 }
 
 .settings-section button:disabled,
@@ -988,7 +976,8 @@ body.is-resizing-composer {
     cursor: pointer;
 }
 
-.relay-row button {
+.relay-row button,
+#btnRemovePublicKey {
     min-height: 28px;
     padding: 0;
     font-size: 1rem;
@@ -999,7 +988,8 @@ body.is-resizing-composer {
     color: var(--c-white);
 }
 
-.relay-row button:hover {
+.relay-row button:hover,
+#btnRemovePublicKey:enabled:hover {
     background: var(--c-danger-dark);
 }
 
@@ -1012,17 +1002,19 @@ body.is-resizing-composer {
     padding-top: 10px;
 }
 
-.relay-add-area {
+.nip07-input {
+    display: flex;
     gap: 0;
     margin-inline: -3px;
 }
 
-.relay-add-area button {
+.nip07-input .nip07-button,
+.nip07-input #btnAddRelay {
     min-height: 38px;
     padding: 0;
 }
 
-#btnGetRelays {
+.nip07-button {
     display: grid;
     place-items: center;
     align-content: center;
@@ -1038,13 +1030,23 @@ body.is-resizing-composer {
     font-size: 1.3rem;
 }
 
-#relayInput {
+.nip07-input input {
+    flex: 1;
     border: none;
     border-radius: 0;
     padding-inline: 4px;
 }
 
-.relay-add-area input,
+#publicKeyInput {
+    border-radius: 0 var(--radius-m) var(--radius-m) 0;
+}
+
+#btnRemovePublicKey {
+    align-self: center;
+    width: 28px;
+    margin-left: 12px;
+}
+
 .ng-add-area input {
     flex: 1;
 }

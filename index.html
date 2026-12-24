@@ -38,6 +38,9 @@
       <path d="m7.5 15.5 2.3 2.3a1 1 0 0 1 0 1.4l-2.1 2.1a1 1 0 0 1-1.4 0L4 19" />
       <circle cx="15.5" cy="7.5" r="5.5" />
     </symbol>
+    <symbol id="control-import" viewBox="0 0 24 24">
+      <path d="M12 3v12m-5-5 5 5 5-5M4 15v5h16v-5" />
+    </symbol>
     <symbol id="control-corner" viewBox="0 0 72 72">
       <path d="M2 .75H71.25V70Z" />
     </symbol>
@@ -109,11 +112,16 @@
             <h3 id="publicKeyTitle">公開鍵</h3>
             <button id="btnSavePublicKey" type="button">保存</button>
           </div>
-          <input id="publicKeyInput" type="text" aria-labelledby="publicKeyTitle"
-                 placeholder="npub または 64文字のhex" autocomplete="off" spellcheck="false" autocapitalize="none" />
-          <div class="settings-section-header key-actions">
-            <button id="btnGetPublicKey" type="button">NIP-07から登録</button>
-            <button id="btnRemovePublicKey" type="button" disabled>登録解除</button>
+          <div class="nip07-input">
+            <button id="btnGetPublicKey" class="nip07-button" type="button" title="NIP-07から公開鍵を登録" aria-label="NIP-07から公開鍵を登録">
+              <svg class="control-icon" viewBox="0 0 24 24" width="16" height="16" aria-hidden="true">
+                <use href="#control-import" />
+              </svg>
+              NIP-07
+            </button>
+            <input id="publicKeyInput" type="text" aria-labelledby="publicKeyTitle"
+                   placeholder="npub または 64文字のhex" autocomplete="off" spellcheck="false" autocapitalize="none" />
+            <button id="btnRemovePublicKey" type="button" title="公開鍵の登録解除" aria-label="公開鍵の登録解除" disabled>×</button>
           </div>
           <small id="publicKeyStatus" role="status"></small>
         </section>
@@ -131,10 +139,10 @@
             <div id="relayList"></div>
           </div>
 
-          <div class="relay-add-area">
-            <button id="btnGetRelays" type="button" title="NIP-07からリレーリストを取得" aria-label="NIP-07からリレーリストを取得">
+          <div class="nip07-input relay-add-area">
+            <button id="btnGetRelays" class="nip07-button" type="button" title="NIP-07からリレーリストを取得" aria-label="NIP-07からリレーリストを取得">
               <svg class="control-icon" viewBox="0 0 24 24" width="16" height="16" aria-hidden="true">
-                <path d="M12 3v12m-5-5 5 5 5-5M4 15v5h16v-5" />
+                <use href="#control-import" />
               </svg>
               NIP-07
             </button>
