@@ -15,6 +15,11 @@ test("V-01 V-06 build runs same-origin scripts and fonts with restrictive CSP", 
     assert.doesNotMatch(js, /esm\.sh|from\s*["']nostr-tools/);
     assert.match(css, /url\(["']?\.?\/?fonts\//);
     assert.doesNotMatch(css, /url\(["']?https?:/);
+    assert.match(html, /<link rel="icon" type="image\/svg\+xml" href="favicon\.svg"/);
+    const icon = await readFile(new URL("dist/favicon.svg", root), "utf8");
+    assert.equal(icon, await readFile(new URL("favicon.svg", root), "utf8"));
+    assert.match(html, /id="timelineLoader"[^>]*role="status" hidden/);
+    assert.match(css, /prefers-reduced-motion/);
     const licenses = await readdir(new URL("dist/licenses/", root));
     assert.ok(licenses.some((file) => file.startsWith("nostr-tools@")));
     assert.ok(licenses.some((file) => file.startsWith("@fontsource-sawarabi-mincho@")));
@@ -26,5 +31,5 @@ test("V-10 the Pages workflow pins actions and deploys only after verification",
     assert.match(workflow, /npm ci[\s\S]*npm test[\s\S]*npm audit --audit-level=high[\s\S]*npm run build[\s\S]*npm run test:build[\s\S]*path: dist/);
     assert.match(workflow, /deploy:[\s\S]*needs: verify[\s\S]*pages: write[\s\S]*id-token: write/);
     const files = await readdir(new URL("dist/", root));
-    assert.deepEqual(files.sort(), ["THIRD-PARTY-NOTICES.txt", "fonts", "index.html", "licenses", "main.js", "style.css"]);
+    assert.deepEqual(files.sort(), ["THIRD-PARTY-NOTICES.txt", "favicon.svg", "fonts", "index.html", "licenses", "main.js", "style.css"]);
 });

@@ -41,6 +41,7 @@ window.addEventListener("DOMContentLoaded", async () => {
     };
 
     client.onHomeReset = () => ui.resetHome();
+    client.onHomeLoading = (loading) => ui.setHomeLoading(loading);
     let appliedMutes = null;
     client.onListStatus = () => {
         ui.settingsHandler.syncViewer();

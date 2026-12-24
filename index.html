@@ -6,6 +6,7 @@
   <meta name="referrer" content="no-referrer" />
   <meta name="viewport" content="width=device-width, initial-scale=1, interactive-widget=resizes-content" />
   <title>野雨 - Nosame -</title>
+  <link rel="icon" type="image/svg+xml" href="favicon.svg" />
   <link rel="stylesheet" href="style.css" />
 </head>
 <body>
@@ -233,6 +234,16 @@
 
     <section class="timeline-wrap">
       <div id="timeline" class="vertical-timeline empty" aria-live="polite"></div>
+      <div id="timelineLoader" class="timeline-loader" role="status" hidden>
+        <svg class="timeline-loader-rain" viewBox="0 0 64 64" fill="none"
+             stroke="currentColor" stroke-width="3.2" stroke-linecap="round"
+             aria-hidden="true" focusable="false">
+          <path class="timeline-loader-drop" d="M24 21 L16 41" />
+          <path class="timeline-loader-drop" d="M36 21 L28 41" />
+          <path class="timeline-loader-drop" d="M48 21 L40 41" />
+        </svg>
+        <span class="timeline-loader-label">-読込中-</span>
+      </div>
     </section>
 
     <section id="profilePage" class="profile-page" aria-hidden="true">

@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <title>野雨</title>
+  <rect width="512" height="512" fill="#5E98B9"/>
+  <g fill="none" stroke="#FFFFFF" stroke-width="26" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M256 125 Q234 185 204 250 Q144 216 84 250 A172 172 0 0 1 428 250 Q368 216 308 250"/>
+    <path d="M256 280 V397 C256 426 234 441 208 427"/>
+  </g>
+</svg>

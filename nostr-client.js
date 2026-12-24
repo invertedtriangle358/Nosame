@@ -16,6 +16,9 @@ export class NostrClient {
         this.inbox = new RelayInbox((data, ws) => this._processMessage(data, ws));
         this.homeSubscriptions = new WeakMap();
         this.homeFilters = new Map();
+        this.homeLoading = false;
+        this.homeHistoryPending = new Map();
+        this.homeHistoryTimer = null;
         this.followPubkeys = new Set();
         this.listStatus = { follow: "off", mute: "off" };
         this.listVersions = new Map();
@@ -52,6 +55,7 @@ export class NostrClient {
         this.onMetadataCallback = null;
         this.onStatusCallback = null;
         this.onHomeReset = null;
+        this.onHomeLoading = null;
         this.onListStatus = null;
     }
 
@@ -90,6 +94,7 @@ export class NostrClient {
         ws.onclose = () => {
             this.inbox.drop(ws);
             this.homeSubscriptions.delete(ws);
+            this._settleHomeHistory(ws);
             if (ws._intentionalClose) return;
             console.log("Relay disconnected:", ws._relayUrl);
 
@@ -121,6 +126,7 @@ export class NostrClient {
     }
 
     connect() {
+        this._finishHomeLoading();
         this._rejectAllPendingEventAcks(
             new Error(UI_STRINGS.EVENT_ACK_ABORTED)
         );
@@ -261,6 +267,7 @@ export class NostrClient {
     }
 
     startSubscription() {
+        this._finishHomeLoading();
         this._cancelList("follow");
         for (const ws of this.sockets) {
             const previous = this.homeSubscriptions.get(ws);
@@ -273,6 +280,8 @@ export class NostrClient {
         this.seenEventIds.clear();
         this.followPubkeys.clear();
         this.onHomeReset?.();
+        this.homeLoading = true;
+        this.onHomeLoading?.(true);
 
         if (this.viewer.timelineMode === "follow") {
             this._requestList("follow", NOSTR_KINDS.FOLLOWS);
@@ -299,7 +308,39 @@ export class NostrClient {
             if (authors.length) filter.authors = authors.slice(i * size, (i + 1) * size);
             this.homeFilters.set(id, filter);
         }
+        if (this.homeLoading) {
+            // Await initial history on open and connecting relays, including each author chunk.
+            for (const ws of this.sockets) {
+                if ([WebSocket.OPEN, WebSocket.CONNECTING].includes(ws.readyState) && this.homeFilters.size) {
+                    this.homeHistoryPending.set(ws, new Set(this.homeFilters.keys()));
+                }
+            }
+            if (this.homeHistoryPending.size) {
+                this.homeHistoryTimer = setTimeout(() => this._finishHomeLoading(), CONFIG.HOME_HISTORY_TIMEOUT_MS);
+            } else {
+                this._finishHomeLoading();
+            }
+        }
         this.sockets.forEach((ws) => this._sendTextSubscription(ws));
+    }
+
+    _settleHomeHistory(ws, subId) {
+        const pending = this.homeHistoryPending.get(ws);
+        if (!pending) return;
+        if (subId !== undefined) {
+            if (!pending.delete(subId) || pending.size) return;
+        }
+        this.homeHistoryPending.delete(ws);
+        if (!this.homeHistoryPending.size) this._finishHomeLoading();
+    }
+
+    _finishHomeLoading() {
+        clearTimeout(this.homeHistoryTimer);
+        this.homeHistoryTimer = null;
+        this.homeHistoryPending.clear();
+        if (!this.homeLoading) return;
+        this.homeLoading = false;
+        this.onHomeLoading?.(false);
     }
 
     _sendTextSubscription(ws) {
@@ -315,6 +356,9 @@ export class NostrClient {
 
     _setListStatus(type, status) {
         this.listStatus[type] = status;
+        if (type === "follow" && ["failed", "missing", "limit", "empty"].includes(status)) {
+            this._finishHomeLoading();
+        }
         this.onListStatus?.(type, status);
     }
 
@@ -855,6 +899,7 @@ export class NostrClient {
             }
 
             if (type === "EOSE" || type === "CLOSED") {
+                if (typeof subId === "string") this._settleHomeHistory(ws, subId);
                 if (type === "CLOSED") this.homeSubscriptions.get(ws)?.delete(subId);
                 if (this._finishOneShotOnSocket(subId, ws, type === "EOSE", type === "EOSE")) {
                     this._drainOneShotSubscriptionQueue();
