@@ -6,8 +6,8 @@ const encoder = new TextEncoder();
 const hex64 = /^[0-9a-f]{64}$/;
 const hex128 = /^[0-9a-f]{128}$/;
 
-function isList(kind) {
-    return kind === NOSTR_KINDS.FOLLOWS || kind === NOSTR_KINDS.MUTE_LIST;
+export function isList(kind) {
+    return kind === NOSTR_KINDS.FOLLOWS || kind === NOSTR_KINDS.MUTE_LIST || kind === NOSTR_KINDS.RELAY_LIST;
 }
 
 // Called only for an authenticated, matching replaceable event. Never read relay hints or content.

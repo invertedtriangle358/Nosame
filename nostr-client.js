@@ -1,7 +1,7 @@
 import { CONFIG, NOSTR_KINDS, UI_STRINGS } from "./config.js";
 import { EventReference } from "./event-reference.js";
 import { RelayInbox } from "./relay-inbox.js";
-import { extractPublicList } from "./nostr-validator.js";
+import { extractPublicList, isList } from "./nostr-validator.js";
 
 function isNewer(candidate, current) {
     return !current || candidate.created_at > current.created_at ||
@@ -140,6 +140,7 @@ export class NostrClient {
 
         this._cancelList("follow");
         this._cancelList("mute");
+        this._cancelList("relays");
         this._requeueOneShotSubscriptions();
         this.inbox.clear();
         this._clearReconnectTimers();
@@ -248,9 +249,10 @@ export class NostrClient {
         this.viewer = next;
         const keyChanged = next.pubkey !== previous.pubkey;
         if (keyChanged) {
-            // Cancel both before freeing any queue slots for the new key.
+            // Cancel lists before freeing any queue slots for the new key.
             this._cancelList("follow");
             this._cancelList("mute");
+            this._cancelList("relays");
             this.listVersions.clear();
         }
 
@@ -376,23 +378,33 @@ export class NostrClient {
         this.onListStatus?.(type, status);
     }
 
-    _requestList(type, listKind) {
-        const key = this.viewer.pubkey;
+    requestRelayList(pubkey) {
+        return new Promise((resolve) => {
+            this._requestList("relays", NOSTR_KINDS.RELAY_LIST, pubkey, resolve);
+        });
+    }
+
+    cancelRelayList() {
+        this._cancelList("relays");
+        this._drainOneShotSubscriptionQueue();
+    }
+
+    _requestList(type, listKind, key = this.viewer.pubkey, resolve) {
         const pendingKey = `${type}:${key}`;
-        if (this.pendingOneShotKeys.has(pendingKey)) return;
-        if (!key || this.pendingOneShotKeys.size >= CONFIG.MAX_PENDING_ONE_SHOT_KEYS ||
+        if (this.pendingOneShotKeys.has(pendingKey)) return resolve?.(null);
+        if (!this._isHexPubkey(key) || this.pendingOneShotKeys.size >= CONFIG.MAX_PENDING_ONE_SHOT_KEYS ||
             this.oneShotSubscriptionQueue.length >= CONFIG.MAX_ONE_SHOT_QUEUE_SIZE ||
             !this._hasAvailableReader()) {
-            this._setListStatus(type, "failed");
-            return;
+            if (resolve) return resolve(null);
+            return this._setListStatus(type, "failed");
         }
 
-        this._setListStatus(type, "loading");
-        const request = { type, keys: [key], priority: true, listKind };
+        if (!resolve) this._setListStatus(type, "loading");
+        const request = { type, keys: [key], priority: true, listKind, resolve };
         // Bound the wait even if no socket ever opens, or all one-shot slots stay busy.
         request.queueTimer = setTimeout(() => {
             this._cancelList(type);
-            this._setListStatus(type, "failed");
+            if (!resolve) this._setListStatus(type, "failed");
         }, CONFIG.ONE_SHOT_SUBSCRIPTION_TIMEOUT_MS);
         this.pendingOneShotKeys.add(pendingKey);
         this.oneShotSubscriptionQueue.unshift(request);
@@ -405,6 +417,7 @@ export class NostrClient {
             const [request] = this.oneShotSubscriptionQueue.splice(index, 1);
             clearTimeout(request.queueTimer);
             this._releaseOneShotKeys(request, false);
+            request.resolve?.(null);
         }
         for (const [id, sub] of this.oneShotSubscriptionFilters) {
             if (sub.request.type !== type) continue;
@@ -415,6 +428,13 @@ export class NostrClient {
 
     _finishList(request) {
         const { type, best, keys, cancelled } = request;
+        if (type === "relays") {
+            // A manual import returns tags to the draft only. An empty result differs from failure.
+            if (cancelled || request.overLimit || (!best && (request.failed || request.invalid))) {
+                return request.resolve(null);
+            }
+            return request.resolve(best?.tags ?? []);
+        }
         if (cancelled || keys[0] !== this.viewer.pubkey) return;
         if (request.overLimit) return this._setListStatus(type, "limit");
         if (!best) {
@@ -892,7 +912,7 @@ export class NostrClient {
     _handleMessage(ev, ws) {
         if (!ws || ws._intentionalClose || !this.sockets.includes(ws)) return;
         if (this.inbox.receive(ev.data, ws) === false) {
-            const id = /^\s*\[\s*"EVENT"\s*,\s*"((?:follow|mute)-\d+)"/.exec(ev.data.slice(0, 128))?.[1];
+            const id = /^\s*\[\s*"EVENT"\s*,\s*"((?:follow|mute|relays)-\d+)"/.exec(ev.data.slice(0, 128))?.[1];
             const sub = this.oneShotSubscriptionFilters.get(id);
             if (sub?.request.listKind && sub.sockets.has(ws)) sub.request.overLimit = true;
         }
@@ -941,7 +961,7 @@ export class NostrClient {
                 return;
             }
 
-            if (event?.kind === NOSTR_KINDS.FOLLOWS || event?.kind === NOSTR_KINDS.MUTE_LIST) return;
+            if (isList(event?.kind)) return;
             const isHome = this.homeFilters.has(subId);
             const seen = isHome ? this.seenEventIds :
                 subId === this.activeProfileNotesSubId ? this.seenProfileEventIds : null;
