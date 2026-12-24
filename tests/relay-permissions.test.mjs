@@ -296,7 +296,7 @@ test("reconnect timers recheck permissions, never fall back, and cannot revive d
 function importDraft(t, draft) {
     const { storage, client, created } = setup(t, [both]);
     const button = { disabled: false };
-    const status = { textContent: "" };
+    const status = { textContent: "", scrollIntoView: t.mock.fn() };
     const dom = { buttons: { getRelays: button }, status: { relayImport: status }, lists: { relays: {} } };
     const handler = new SettingsUIHandler(dom, storage, client, {});
     handler._getDraftRelays = () => draft;
@@ -333,6 +333,7 @@ test("NIP-07 imports only new valid relays with explicit permissions into the cu
     assert.equal(button.disabled, false);
     assert.deepEqual(draft, [reader, { ...both, write: false }, writer, disabled, { ...reader, url: "wss://new.invalid" }]);
     assert.match(status.textContent, /3件/);
+    assert.deepEqual(status.scrollIntoView.mock.calls[0].arguments, [{ block: "nearest" }]);
     await handler._importRelays();
     assert.equal(status.textContent, UI_STRINGS.RELAY_IMPORT_EMPTY);
     assert.deepEqual(storage.getRelays(), [both]);

@@ -843,20 +843,6 @@ body.is-resizing-composer {
     justify-content: center;
 }
 
-/* ==============================
-   リレーリスト
-============================== */
-.relay-table {
-    display: grid;
-    grid-template-rows: auto minmax(0, 1fr);
-    max-height: 300px;
-}
-
-#relayList {
-    overflow-y: auto;
-    scrollbar-gutter: stable;
-}
-
 .settings-select,
 .settings-toggle {
     display: flex;
@@ -927,6 +913,9 @@ body.is-resizing-composer {
     transform: translateX(22px);
 }
 
+/* ==============================
+   リレーリスト
+============================== */
 .relay-row,
 .relay-heading {
     display: grid;
@@ -936,8 +925,6 @@ body.is-resizing-composer {
 }
 
 .relay-heading {
-    overflow: hidden;
-    scrollbar-gutter: stable;
     padding-bottom: 3px;
     text-align: center;
     font-size: 0.75rem;

@@ -334,13 +334,12 @@ export class SettingsUIHandler {
         }
         for (const relay of additions) this._appendRelayRow(relay);
         if (additions.length) {
-            const container = this.dom.lists.relays;
-            container.scrollTop = container.scrollHeight;
             status.textContent = `${additions.length}件追加しました。「保存」で反映されます。`;
         } else if (!truncated) {
             status.textContent = UI_STRINGS.RELAY_IMPORT_EMPTY;
         }
         if (truncated) status.textContent += UI_STRINGS.TOO_MANY_RELAYS;
+        status.scrollIntoView({ block: "nearest" });
     }
 
     _addRelay() {
@@ -368,6 +367,7 @@ export class SettingsUIHandler {
 
         this._appendRelayRow({ url, read: true, write: true });
         input.value = "";
+        input.scrollIntoView({ block: "nearest" });
     }
 
     _saveRelays() {
