@@ -18,6 +18,7 @@ export class SettingsUIHandler {
         this.client = client;
         this.ui = ui;
         this.keyRequest = 0;
+        this.relayRequest = 0;
     }
 
     setupListeners() {
@@ -40,6 +41,7 @@ export class SettingsUIHandler {
         });
         inputs.umbrella?.addEventListener("change", () => this._updateViewer({ umbrellaEnabled: inputs.umbrella.checked }));
 
+        btn.getRelays?.addEventListener("click", () => this._importRelays());
         btn.addRelay?.addEventListener("click", () => this._addRelay());
         btn.saveRelays?.addEventListener("click", () => this._saveRelays());
         btn.addNg?.addEventListener("click", () => this._addNgWord());
@@ -140,6 +142,8 @@ export class SettingsUIHandler {
             return;
         }
 
+        this.dom.buttons.getRelays.disabled = false;
+        this.dom.status.relayImport.textContent = "";
         container.innerHTML = "";
         this.storage.getRelays().forEach((relay) => this._appendRelayRow(relay));
     }
@@ -277,6 +281,66 @@ export class SettingsUIHandler {
 
             container.appendChild(row);
         });
+    }
+
+    async _importRelays() {
+        const button = this.dom.buttons.getRelays;
+        const status = this.dom.status.relayImport;
+        if (button.disabled) return;
+        if (typeof window.nostr?.getRelays !== "function") {
+            status.textContent = UI_STRINGS.RELAY_IMPORT_UNSUPPORTED;
+            return;
+        }
+
+        const request = ++this.relayRequest;
+        button.disabled = true;
+        status.textContent = "リレーリストを取得しています……";
+        try {
+            const list = await window.nostr.getRelays();
+            if (request !== this.relayRequest) return;
+            if (!list || typeof list !== "object" || Array.isArray(list)) {
+                status.textContent = UI_STRINGS.RELAY_IMPORT_FAILED;
+                return;
+            }
+            this._mergeRelayList(list);
+        } catch {
+            if (request === this.relayRequest) status.textContent = UI_STRINGS.RELAY_IMPORT_FAILED;
+        } finally {
+            if (request === this.relayRequest) button.disabled = false;
+        }
+    }
+
+    _mergeRelayList(list) {
+        const status = this.dom.status.relayImport;
+        // Merge into the current draft, including edits made while the extension was open.
+        status.textContent = "";
+        const draft = this._getDraftRelays();
+        if (!draft) return;
+        const seen = new Set(draft.map(({ url }) => this._relayKey(url)));
+        const additions = [];
+        let truncated = false;
+        for (const [raw, flags] of Object.entries(list)) {
+            const url = raw.trim();
+            if (!this._isValidRelayUrl(url) || typeof flags?.read !== "boolean" ||
+                typeof flags.write !== "boolean") continue;
+            const key = this._relayKey(url);
+            if (seen.has(key)) continue;
+            if (seen.size >= CONFIG.MAX_RELAYS) {
+                truncated = true;
+                break;
+            }
+            seen.add(key);
+            additions.push({ url, read: flags.read, write: flags.write });
+        }
+        for (const relay of additions) this._appendRelayRow(relay);
+        if (additions.length) {
+            const container = this.dom.lists.relays;
+            container.scrollTop = container.scrollHeight;
+            status.textContent = `${additions.length}件追加しました。「保存」で反映されます。`;
+        } else if (!truncated) {
+            status.textContent = UI_STRINGS.RELAY_IMPORT_EMPTY;
+        }
+        if (truncated) status.textContent += UI_STRINGS.TOO_MANY_RELAYS;
     }
 
     _addRelay() {
@@ -439,6 +503,7 @@ export class UIManager {
                 savePublicKey: $("btnSavePublicKey"),
                 getPublicKey: $("btnGetPublicKey"),
                 removePublicKey: $("btnRemovePublicKey"),
+                getRelays: $("btnGetRelays"),
                 addRelay: $("btnAddRelay"),
                 saveRelays: $("btnSaveRelays"),
                 addNg: $("btnAddNgWord"),
@@ -468,6 +533,7 @@ export class UIManager {
             },
             status: {
                 publicKey: $("publicKeyStatus"),
+                relayImport: $("relayImportStatus"),
                 follow: $("followStatus"),
                 mute: $("muteStatus"),
             },
@@ -721,6 +787,7 @@ export class UIManager {
         }
         if (!open) {
             this.settingsHandler.keyRequest++;
+            this.settingsHandler.relayRequest++;
             button?.focus();
         }
         panel.inert = !open;

@@ -132,9 +132,16 @@
           </div>
 
           <div class="relay-add-area">
+            <button id="btnGetRelays" type="button" title="NIP-07からリレーリストを取得" aria-label="NIP-07からリレーリストを取得">
+              <svg class="control-icon" viewBox="0 0 24 24" width="16" height="16" aria-hidden="true">
+                <path d="M12 3v12m-5-5 5 5 5-5M4 15v5h16v-5" />
+              </svg>
+              NIP-07
+            </button>
             <input id="relayInput" type="text" placeholder="wss://example.com" aria-label="リレーURL" />
-            <button id="btnAddRelay" type="button">追加</button>
+            <button id="btnAddRelay" type="button" title="リレーを追加" aria-label="リレーを追加">+</button>
           </div>
+          <small id="relayImportStatus" role="status"></small>
         </section>
 
         <section class="settings-section" aria-labelledby="displaySectionTitle">

@@ -292,3 +292,70 @@ test("reconnect timers recheck permissions, never fall back, and cannot revive d
     assert.equal(client.sockets.length, 0);
     assert.equal(created.length, 3);
 });
+
+function importDraft(t, draft) {
+    const { storage, client, created } = setup(t, [both]);
+    const button = { disabled: false };
+    const status = { textContent: "" };
+    const dom = { buttons: { getRelays: button }, status: { relayImport: status }, lists: { relays: {} } };
+    const handler = new SettingsUIHandler(dom, storage, client, {});
+    handler._getDraftRelays = () => draft;
+    handler._appendRelayRow = (relay) => draft.push(relay);
+    return { handler, button, status, storage, created };
+}
+
+test("NIP-07 imports only new valid relays with explicit permissions into the current draft", async (t) => {
+    const draft = [reader];
+    const { handler, storage, created, status, button } = importDraft(t, draft);
+    let requests = 0;
+    window.nostr = {
+        async getRelays() {
+            requests++;
+            return {
+                "wss://READ.invalid/": both,
+                [both.url]: both,
+                "https://bad.invalid": both,
+                "wss://missing.invalid": { read: true },
+                "wss://bad.invalid": { read: true, write: "true" },
+                [writer.url]: writer,
+                [writer.url + "/"]: both,
+                [disabled.url]: disabled,
+                "wss://new.invalid": reader,
+            };
+        },
+    };
+    const pending = handler._importRelays();
+    assert.equal(button.disabled, true);
+    const duplicate = handler._importRelays();
+    draft.push({ ...both, write: false });
+    await Promise.all([pending, duplicate]);
+    assert.equal(requests, 1);
+    assert.equal(button.disabled, false);
+    assert.deepEqual(draft, [reader, { ...both, write: false }, writer, disabled, { ...reader, url: "wss://new.invalid" }]);
+    assert.match(status.textContent, /3件/);
+    await handler._importRelays();
+    assert.equal(status.textContent, UI_STRINGS.RELAY_IMPORT_EMPTY);
+    assert.deepEqual(storage.getRelays(), [both]);
+    assert.deepEqual(created, [both.url]);
+});
+
+test("NIP-07 handles unsupported, rejected and stale requests and respects the relay limit", async (t) => {
+    const draft = Array.from({ length: 15 }, (_, i) => ({ ...reader, url: "wss://r" + i + ".invalid" }));
+    const { handler, button, status } = importDraft(t, draft);
+    await handler._importRelays();
+    assert.equal(status.textContent, UI_STRINGS.RELAY_IMPORT_UNSUPPORTED);
+    window.nostr.getRelays = async () => { throw new Error("denied"); };
+    await handler._importRelays();
+    assert.equal(status.textContent, UI_STRINGS.RELAY_IMPORT_FAILED);
+    assert.equal(button.disabled, false);
+    window.nostr.getRelays = async () => ({ [writer.url]: writer, [both.url]: both });
+    const pending = handler._importRelays();
+    handler.relayRequest++;
+    button.disabled = false;
+    await pending;
+    assert.equal(draft.length, 15);
+    await handler._importRelays();
+    assert.equal(draft.length, 16);
+    assert.deepEqual(draft.at(-1), writer);
+    assert.ok(status.textContent.includes(UI_STRINGS.TOO_MANY_RELAYS));
+});
