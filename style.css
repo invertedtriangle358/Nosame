@@ -283,6 +283,7 @@ body.is-resizing-composer {
    タイムライン
 ============================== */
 .timeline-wrap {
+    position: relative;
     grid-area: feed;
     display: flex;
     flex-direction: column;
@@ -300,6 +301,62 @@ body.is-resizing-composer {
     overflow-x: auto;
     align-items: stretch;
     padding: 7px;
+}
+
+.timeline-loader {
+    position: absolute;
+    inset: 0;
+    display: grid;
+    align-content: center;
+    justify-items: center;
+    gap: 3px;
+    color: var(--c-white);
+    pointer-events: none;
+}
+
+.timeline-loader[hidden] {
+    display: none;
+}
+
+.timeline-loader-rain {
+    display: block;
+    width: 64px;
+    height: 64px;
+}
+
+.timeline-loader-drop {
+    opacity: 0;
+    animation: timeline-rain 2.4s linear infinite;
+}
+
+.timeline-loader-drop:nth-child(2) {
+    animation-delay: .8s;
+}
+
+.timeline-loader-drop:nth-child(3) {
+    animation-delay: 1.6s;
+}
+
+.timeline-loader-label {
+    width: 64px;
+    text-align: center;
+    writing-mode: horizontal-tb;
+    font-size: 11px;
+    line-height: 1.5;
+    white-space: nowrap;
+}
+
+@keyframes timeline-rain {
+    0% { transform: translate(6.8px, -17px); opacity: 0; }
+    5%, 27% { opacity: 1; }
+    33.333333%, 100% { transform: translate(-6.8px, 17px); opacity: 0; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .timeline-loader-drop {
+        animation: none;
+        opacity: 1;
+    }
 }
 
 .timeline-controls {

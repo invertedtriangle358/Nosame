@@ -77,6 +77,104 @@ function settings(t, client, storage) {
     return { handler, dom, alerts };
 }
 
+test("home loader settles initial history without closing live subscriptions", (t) => {
+    const { client, sockets, ws } = setup(t, 2);
+    const [first, second] = sockets;
+    const changes = [];
+    client.onHomeLoading = (loading) => changes.push(loading);
+    client.startSubscription();
+    const id = ws.latest(1);
+    assert.equal(client.homeLoading, true);
+    first.feed("EOSE");
+    first.feed("EOSE", "not-home");
+    assert.equal(client.homeLoading, true);
+    first.feed("EOSE", id);
+    assert.equal(client.homeLoading, true);
+    second.feed("CLOSED", id);
+    assert.equal(client.homeLoading, false);
+    assert.deepEqual(changes, [true, false]);
+    assert.equal(client.homeHistoryTimer, null);
+    assert.equal(client.homeHistoryPending.size, 0);
+    const delivered = [];
+    client.onEventCallback = (event) => delivered.push(event.id);
+    const liveNote = note(2, "ライブ");
+    first.feed("EVENT", id, liveNote);
+    assert.deepEqual(delivered, [liveNote.id]);
+});
+
+test("home loader handles connecting and disconnected relays, timeouts and no relays", async (t) => {
+    const { client, sockets } = setup(t, 2);
+    const [first, second] = sockets;
+    second.readyState = WebSocket.CONNECTING;
+    const previousTimeout = CONFIG.HOME_HISTORY_TIMEOUT_MS;
+    CONFIG.HOME_HISTORY_TIMEOUT_MS = 10;
+    t.after(() => { CONFIG.HOME_HISTORY_TIMEOUT_MS = previousTimeout; });
+    client.startSubscription();
+    first.feed("EOSE", first.latest(1));
+    assert.equal(client.homeLoading, true);
+    second.close();
+    second.onclose();
+    assert.equal(client.homeLoading, false);
+    client.startSubscription();
+    assert.equal(client.homeLoading, true);
+    await delay(25);
+    assert.equal(client.homeLoading, false);
+    client.sockets = [];
+    client.startSubscription();
+    assert.equal(client.homeLoading, false);
+});
+
+test("home loader follows the current follow query and every author chunk", (t) => {
+    const { client, ws, update } = setup(t);
+    client.startSubscription();
+    const previous = ws.latest(1);
+    update({ pubkey: owner, timelineMode: "follow" });
+    assert.equal(client.homeLoading, true);
+    ws.feed("EOSE", previous);
+    assert.equal(client.homeLoading, true);
+    ws.finish(ws.latest(3), signed(3));
+    assert.equal(client.homeLoading, false);
+
+    client.startSubscription();
+    const tags = Array.from({ length: CONFIG.FOLLOW_AUTHOR_CHUNK_SIZE + 1 }, (_, i) => ["p", hex(i + 1)]);
+    ws.finish(ws.latest(3), signed(3, tags, { created_at: 101 }));
+    assert.equal(client.homeLoading, true);
+    const chunks = ws.requests(1).slice(-2);
+    ws.feed("EOSE", chunks[0][1]);
+    assert.equal(client.homeLoading, true);
+    ws.feed("EOSE", chunks[1][1]);
+    assert.equal(client.homeLoading, false);
+
+    client.startSubscription();
+    ws.finish(ws.latest(3));
+    assert.equal(client.homeLoading, false);
+});
+
+test("loader is a separate status and is hidden when home notes or another view are shown", () => {
+    const ui = new UIManager({}, {}, {});
+    const loader = { hidden: true };
+    ui.dom.timelineLoader = loader;
+    ui.dom.timeline = { children: [] };
+    ui.setHomeLoading(true);
+    assert.equal(loader.hidden, false);
+    ui.dom.timeline.children.push({});
+    ui._syncHomeLoader();
+    assert.equal(loader.hidden, true);
+    ui.dom.timeline.children = [];
+    ui.threadRootId = hex(1);
+    ui._syncHomeLoader();
+    assert.equal(loader.hidden, true);
+    ui.threadRootId = null;
+    ui.profilePubkey = owner;
+    ui._syncHomeLoader();
+    assert.equal(loader.hidden, true);
+    ui.profilePubkey = null;
+    ui._syncHomeLoader();
+    assert.equal(loader.hidden, false);
+    ui.setHomeLoading(false);
+    assert.equal(loader.hidden, true);
+});
+
 test("optional npub/hex registration and removal preserve migrated local settings", (t) => {
     const { storage, client, update, ws } = setup(t);
     const { dom, handler, alerts } = settings(t, client, storage);

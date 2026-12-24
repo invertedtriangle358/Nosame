@@ -381,6 +381,7 @@ export class UIManager {
         this.settingsHandler = null;
         this.events = [];
         this.timelineEventIds = new Set();
+        this.homeLoading = false;
         this.referencedEvents = new Map();
         this.profilePubkey = null;
         this.iconPubkey = null;
@@ -410,6 +411,7 @@ export class UIManager {
             main: $("appMain"),
             composerResizeHandle: $("composerResizeHandle"),
             timeline: $("timeline"),
+            timelineLoader: $("timelineLoader"),
             profilePage: $("profilePage"),
             profileTimeline: $("profileTimeline"),
             panels: {
@@ -801,6 +803,17 @@ export class UIManager {
         }
     }
 
+    setHomeLoading(loading) {
+        this.homeLoading = loading;
+        this._syncHomeLoader();
+    }
+
+    _syncHomeLoader() {
+        if (!this.dom.timelineLoader) return;
+        this.dom.timelineLoader.hidden = !this.homeLoading ||
+            Boolean(this.profilePubkey || this.threadRootId || this.dom.timeline?.children?.length);
+    }
+
     resetHome() {
         // Make room for older follow notes even when the previous home cache was full.
         this.eventBuffer = this.eventBuffer.filter((item) => item.profile);
@@ -966,6 +979,7 @@ export class UIManager {
         const restore = () => {
             if (timeline && preserveScroll && !atLatest) timeline.scrollLeft = scrollLeft;
             else this._scrollTimelineToLatest();
+            this._syncHomeLoader();
         };
         if (this.dom.timeline) {
             this.dom.timeline.innerHTML = "";
@@ -1176,6 +1190,7 @@ export class UIManager {
         } else {
             view.appendChild(el);
         }
+        if (view === this.dom.timeline) this._syncHomeLoader();
     }
 
     _enableNoteThreadTap(card, threadTarget) {
@@ -1427,6 +1442,7 @@ export class UIManager {
 
         this.threadRootId = null;
         this.profilePubkey = pubkey;
+        this._syncHomeLoader();
         this.client.requestProfiles([pubkey], { priority: true });
         this.client.requestProfileNotes(pubkey);
 
