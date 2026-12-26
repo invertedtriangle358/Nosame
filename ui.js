@@ -103,10 +103,8 @@ export class SettingsUIHandler {
     }
 
     _updateViewer(changes) {
-        const previous = this.client.viewer.pubkey;
         try {
             this.client.updateViewerSettings(changes);
-            if (previous !== this.client.viewer.pubkey) this.cancelRelayImport();
         } catch {
             alert(UI_STRINGS.SETTINGS_SAVE_FAILED);
         }
@@ -311,12 +309,12 @@ export class SettingsUIHandler {
         this.dom.status.relayImport.textContent = "";
     }
 
-    async _extensionRequest(method) {
+    async _extensionRequest(provider, method) {
         // A pending extension prompt must not block results from the other source indefinitely.
         let timer;
         try {
             return await Promise.race([
-                window.nostr[method](),
+                provider[method](),
                 new Promise((_, reject) => {
                     timer = setTimeout(reject, CONFIG.ONE_SHOT_SUBSCRIPTION_TIMEOUT_MS);
                 }),
@@ -326,21 +324,15 @@ export class SettingsUIHandler {
         }
     }
 
-    async _extensionRelays() {
-        if (typeof window.nostr?.getRelays !== "function") return [];
-        const list = await this._extensionRequest("getRelays");
+    async _extensionRelays(provider) {
+        if (typeof provider.getRelays !== "function") return [];
+        const list = await this._extensionRequest(provider, "getRelays");
         if (!list || typeof list !== "object" || Array.isArray(list)) throw new Error("Invalid relay list");
         return Object.entries(list);
     }
 
-    async _publicRelays(request) {
-        let key = this.client.viewer.pubkey;
-        if (!key) {
-            if (typeof window.nostr?.getPublicKey !== "function") return [];
-            key = NostrCodec.normalizePubkey(await this._extensionRequest("getPublicKey"));
-            if (request !== this.relayRequest) return [];
-        }
-        const tags = await this.client.requestRelayList(key);
+    async _publicRelays(pubkey) {
+        const tags = await this.client.requestRelayList(pubkey);
         if (!tags) throw new Error("Relay list unavailable");
         const entries = [];
         for (const tag of tags) {
@@ -356,18 +348,23 @@ export class SettingsUIHandler {
         const button = this.dom.buttons.getRelays;
         const status = this.dom.status.relayImport;
         if (button.disabled) return;
-        if (!this.client.viewer.pubkey && typeof window.nostr?.getPublicKey !== "function" &&
-            typeof window.nostr?.getRelays !== "function") {
-            status.textContent = UI_STRINGS.RELAY_IMPORT_UNSUPPORTED;
+        const provider = window.nostr;
+        if (typeof provider?.getPublicKey !== "function") {
+            status.textContent = UI_STRINGS.NIP07_REQUIRED;
             return;
         }
 
         const request = ++this.relayRequest;
         button.disabled = true;
         status.textContent = "リレーリストを取得しています……";
+        let pubkey;
         try {
+            // The viewing key can belong to another person. Only query the extension's account.
+            pubkey = NostrCodec.normalizePubkey(await this._extensionRequest(provider, "getPublicKey"));
+            if (request !== this.relayRequest) return;
+
             // Keep the extension's explicit settings ahead of public tags regardless of response order.
-            const results = await Promise.allSettled([this._extensionRelays(), this._publicRelays(request)]);
+            const results = await Promise.allSettled([this._extensionRelays(provider), this._publicRelays(pubkey)]);
             if (request !== this.relayRequest) return;
             const entries = results.flatMap((result) => result.status === "fulfilled" ? result.value : []);
             const failed = results.map((result) => result.status === "rejected");
@@ -376,7 +373,9 @@ export class SettingsUIHandler {
                 : failed[1] ? UI_STRINGS.PUBLIC_RELAYS_FAILED : "";
             this._mergeRelayList(entries, warning);
         } catch {
-            if (request === this.relayRequest) status.textContent = UI_STRINGS.RELAY_IMPORT_FAILED;
+            if (request === this.relayRequest) {
+                status.textContent = pubkey ? UI_STRINGS.RELAY_IMPORT_FAILED : UI_STRINGS.PUBLIC_KEY_FAILED;
+            }
         } finally {
             if (request === this.relayRequest) button.disabled = false;
         }
