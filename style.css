@@ -1170,6 +1170,10 @@ body.is-resizing-composer {
     overflow: visible;
 }
 
+.note-reading > .embedded-note:last-child {
+    margin-block-end: 6px;
+}
+
 .reference-status {
     font-size: 0.85em;
 }
