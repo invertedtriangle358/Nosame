@@ -940,6 +940,7 @@ test("reaction controls wait for the original and reflect completion across home
         render(ui.dom.profileTimeline, wrapper),
     ];
     const targets = [];
+    client.updateViewerSettings({ pubkey: owner });
     client.sendReaction = async (event) => { targets.push(event); };
     for (const button of buttons) await button.onclick({ currentTarget: button });
     assert.deepEqual(targets, [original]);

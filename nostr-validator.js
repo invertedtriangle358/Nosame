@@ -122,7 +122,7 @@ export class EventValidator {
 
         // Apply filters to the whole note, including text beyond the preview.
         const lower = visibleText.toLowerCase();
-        return this.storage.getAllNgWords().some((ng) => lower.includes(ng.toLowerCase()));
+        return this.storage.getUserNgWords().some((ng) => lower.includes(ng.toLowerCase()));
     }
 
     isPubliclyMuted(event) {

@@ -19,6 +19,17 @@ export function parseRelayUrl(value) {
     }
 }
 
+export function relayKey(value) {
+    return parseRelayUrl(value)?.href ?? "";
+}
+
+// Never infer a public endpoint by stripping credentials from a private path.
+export function publicRelayHint(value) {
+    const url = parseRelayUrl(value);
+    if (!url || !/^wss:\/\/[^/?#@\\\s]+\/?$/i.test(value)) return "";
+    return url.origin;
+}
+
 export function normalizeProfilePictureUrl(value) {
     if (typeof value !== "string" || value.length > 2048) return "";
     try {
@@ -37,7 +48,6 @@ export const STORAGE_VERSION_KEY =
 export class StorageManager {
     constructor(storageAdapter = localStorage) {
     this.storage = storageAdapter;
-    this.defaultNgWords = [];
     this.warnedInvalidKeys = new Set();
 
     this._migrateStorage();
@@ -167,11 +177,8 @@ export class StorageManager {
         try {
             const raw = this.storage.getItem(key);
             return raw === null ? fallback : JSON.parse(raw);
-        } catch (err) {
-            console.warn(
-                `Failed to parse localStorage key: ${key}`,
-                err
-            );
+        } catch {
+            console.warn(`Failed to parse localStorage key: ${key}`);
             return onError;
         }
     }
@@ -205,9 +212,8 @@ export class StorageManager {
             if (result.length >= CONFIG.MAX_RELAYS) break;
             if (typeof relay?.url !== "string") continue;
             const url = relay.url.trim();
-            const parsed = parseRelayUrl(url);
-            if (!parsed) continue;
-            const key = parsed.href.replace(/\/+$/, "");
+            const key = relayKey(url);
+            if (!key) continue;
             if (seen.has(key)) continue;
             seen.add(key);
             result.push({ url, read: relay.read === true, write: relay.write === true });
@@ -347,9 +353,6 @@ export class StorageManager {
         );
     }
 
-    getAllNgWords() {
-        return this.getUserNgWords();
-    }
 }
 
 function profileAddress(value) {

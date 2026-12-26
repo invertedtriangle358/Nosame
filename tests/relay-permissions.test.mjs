@@ -1,3 +1,6 @@
+import { EventReference } from "../event-reference.js";
+import { NostrCodec } from "../nostr-codec.js";
+import { relayKey } from "../nostr-stores.js";
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { setImmediate } from "node:timers/promises";
@@ -117,9 +120,9 @@ test("one socket per active URL, only readers receive REQ/CLOSE or delay home hi
     client.requestProfileNotes(pubkey);
     const received = [];
     client.onProfileEventCallback = (event) => received.push(event.id);
-    write.feed("EVENT", client.profileNotesSubId, note);
+    write.feed("EVENT", client.activeProfileNotesSubId, note);
     assert.deepEqual(received, []);
-    read.feed("EVENT", client.profileNotesSubId, note);
+    read.feed("EVENT", client.activeProfileNotesSubId, note);
     assert.deepEqual(received, [note.id]);
     client.stopProfileNotes();
     for (const ws of [shared, read]) {
@@ -222,7 +225,7 @@ test("saving a draft rebuilds subscriptions and clears the timeline when the las
     client.requestProfileNotes(pubkey);
     const delivered = [];
     client.onProfileEventCallback = (event) => delivered.push(event.id);
-    old.feed("EVENT", client.profileNotesSubId, note);
+    old.feed("EVENT", client.activeProfileNotesSubId, note);
     ui.events = [note];
     ui.timelineEventIds.add(note.id);
     const fields = {
@@ -259,7 +262,7 @@ test("saving a draft rebuilds subscriptions and clears the timeline when the las
     assert.equal(timeline.textContent, "");
     assert.equal(client.homeLoading, true);
     assert.deepEqual(read.requests().map(([, id]) => id.replace(/-\d+$/, "")), ["refs", "sub", "profile-notes"]);
-    read.feed("EVENT", client.profileNotesSubId, note);
+    read.feed("EVENT", client.activeProfileNotesSubId, note);
     assert.deepEqual(delivered, [note.id, note.id]);
     assert.deepEqual(storage.getRelays(), [{ ...both, write: false }]);
 });
@@ -566,4 +569,130 @@ test("without readers the extension still supplies candidates and no relay is co
     assert.deepEqual(created, [writer.url]);
     assert.deepEqual(ws.sent, []);
     assert.ok(status.textContent.includes(UI_STRINGS.PUBLIC_RELAYS_FAILED));
+});
+
+test("connection secrets stay out of generated references and signed reposts", async (t) => {
+    const secret = "wss://relay.invalid/private?token=SECRET/";
+    const { client, sockets: [read, write] } = setup(t, [reader, { ...writer, url: secret }]);
+    read.open();
+    write.open();
+    const target = { ...note, _relayUrl: secret };
+    assert.deepEqual(NostrCodec.fromNevent(EventReference.toNevent(target)).relays, []);
+    assert.ok(!JSON.stringify(EventReference.buildReplyTags(target)).includes("SECRET"));
+    assert.deepEqual(EventReference.fromEvent({ ...note, _relayUrl: reader.url }).relays, [reader.url]);
+    assert.equal(relayKey(reader.url.toUpperCase() + "/"), relayKey(reader.url));
+    assert.notEqual(relayKey(secret), relayKey(secret.slice(0, -1)));
+    assert.notEqual(relayKey(reader.url + "/a/"), relayKey(reader.url + "/a"));
+    for (const original of [target, sign({ ...note, content: "別" })]) {
+        const operation = client.sendRepost(original);
+        await setImmediate();
+        const [, event] = write.events().at(-1);
+        assert.equal(event.tags[0][2], "");
+        write.feed("OK", event.id, true, "");
+        assert.deepEqual(EventReference.fromEvent(await operation).relays, []);
+    }
+});
+
+test("external saves replace readers and viewer without saving the input draft", (t) => {
+    const { client, storage, sockets: [old] } = setup(t, [both]);
+    old.open();
+    const input = { value: "編集中" };
+    const settings = new SettingsUIHandler({ inputs: { publicKey: input } }, storage, client, {});
+    settings.updateRelayList = () => {};
+    settings.syncViewer = ({ resetInput }) => assert.equal(resetInput, false);
+    const remote = new StorageManager(storage.storage);
+    remote.saveViewerSettings({ pubkey });
+    storage.saveViewerSettings = () => assert.fail("unexpected write");
+    settings.applyStorageChange("viewerSettings");
+    assert.equal(client.viewer.pubkey, pubkey);
+    remote.saveRelays([{ ...both, read: false }]);
+    settings.applyStorageChange("relays");
+    assert.equal(old.readyState, WebSocket.CLOSED);
+    const [write] = client.sockets;
+    write.open();
+    client.requestProfileNotes(pubkey);
+    assert.deepEqual(write.requests(), []);
+    remote.saveRelays([]);
+    settings.applyStorageChange("relays");
+    assert.equal(write.readyState, WebSocket.CLOSED);
+    assert.deepEqual(client.sockets, []);
+});
+
+test("signing checks persisted registration before the storage event arrives", async (t) => {
+    const { client, storage, sockets: [ws] } = setup(t, [both]);
+    ws.open();
+    window.nostr.signEvent = (event) => {
+        storage.saveViewerSettings({ pubkey: getPublicKey(new Uint8Array(32).fill(2)) });
+        return sign(event);
+    };
+    await assert.rejects(client.publish("雨"), { message: UI_STRINGS.SIGNER_MISMATCH });
+    assert.deepEqual(ws.events(), []);
+});
+
+test("draft, reply and character count survive edits while publishing", async (t) => {
+    const { client, storage } = setup(t);
+    const ui = new UIManager(client, storage, {});
+    const compose = { value: "雨" };
+    const char = { style: {} };
+    ui.dom = { inputs: { compose }, buttons: {}, counters: { char } };
+    ui.renderEvent = () => {};
+    for (const outcome of ["success", "reject", "timeout"]) {
+        const pending = Promise.withResolvers();
+        client.publish = () => pending.promise;
+        ui.replyTarget = null;
+        compose.value = "雨";
+        const operation = ui._handlePublish();
+        compose.value = "小雨";
+        ui.replyTarget = note;
+        char.textContent = "2";
+        if (outcome === "success") pending.resolve(note);
+        else pending.reject(new Error(outcome));
+        await operation;
+        assert.equal(compose.value, "小雨");
+        assert.equal(ui.replyTarget, note);
+        assert.equal(char.textContent, "2");
+        assert.equal(ui.publishInFlight, false);
+    }
+});
+
+test("profile history has a separate bounded allowance when home is full", (t) => {
+    const { client, storage } = setup(t);
+    const ui = new UIManager(client, storage, {});
+    ui._removeRenderedEvent = () => {};
+    ui._renderProfileEvent = () => {};
+    ui._shouldHideEvent = () => false;
+    client.requestProfiles = () => {};
+    ui.profilePubkey = pubkey;
+    ui.events = Array.from({ length: CONFIG.MAX_STORED_EVENTS }, (_, i) => ({ id: "h" + i, created_at: 100 + i }));
+    for (let i = 0; i < 21; i++) ui.storeProfileEvent({ id: "p" + i, pubkey, created_at: i });
+    ui.renderEvent(ui.events[0]);
+    assert.equal(ui.profileOnlyIds.size, 20);
+    assert.equal(new Set(ui.events.map((event) => event.id)).size, 520);
+    ui.profilePubkey = null;
+    ui._trimStoredEvents();
+    assert.equal(ui.events.length, 500);
+    assert.ok(ui.events.every(({ id }) => id.startsWith("h")));
+});
+
+test("unregistered signers act independently even when the first OK arrives last", async (t) => {
+    const { client, sockets: [ws] } = setup(t, [both]);
+    ws.open();
+    for (const method of ["sendReaction", "sendRepost"]) {
+        const operations = [];
+        for (const n of [1, 2]) {
+            const secret = new Uint8Array(32).fill(n);
+            window.nostr = { getPublicKey: () => getPublicKey(secret), signEvent: (e) => finalizeEvent(e, secret) };
+            const pending = client[method](note);
+            await setImmediate();
+            const [, event] = ws.events().at(-1);
+            assert.equal(event.pubkey, getPublicKey(secret));
+            operations.push({ pending, event });
+        }
+        for (const { pending, event } of operations.reverse()) {
+            ws.feed("OK", event.id, true, "");
+            await pending;
+        }
+        assert.equal(client.actionSigner, getPublicKey(new Uint8Array(32).fill(2)));
+        assert.equal(await client[method](note), undefined);
+    }
 });

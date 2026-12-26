@@ -2,7 +2,7 @@ import { CONFIG, NOSTR_KINDS, UI_STRINGS } from "./config.js";
 import { EventReference } from "./event-reference.js";
 import { NostrCodec } from "./nostr-codec.js";
 import { profileIconSvg } from "./profile-icon.js";
-import { normalizeProfilePictureUrl, parseRelayUrl } from "./nostr-stores.js";
+import { normalizeProfilePictureUrl, parseRelayUrl, relayKey, publicRelayHint } from "./nostr-stores.js";
 
 const DEVELOPER_PUBKEY = NostrCodec.fromNpub("npub10hqkwugj7p027j250qr9gwcuqpkwxftj0rjjk8y6hlmryu8dwp8s2runf2");
 
@@ -59,9 +59,9 @@ export class SettingsUIHandler {
         btn.addRelay?.addEventListener("click", () => this._addRelay());
         btn.saveRelays?.addEventListener("click", () => this._saveRelays());
         btn.addNg?.addEventListener("click", () => this._addNgWord());
-        btn.saveNg?.addEventListener("click", () => this._saveNgWords());
+        btn.saveNg?.addEventListener("click", () => this.ui.toggleSettingsPanel(false));
         btn.addBlockedPubkey?.addEventListener("click", () => this._addBlockedPubkey());
-        btn.saveBlockedPubkeys?.addEventListener("click", () => this._saveBlockedPubkeys());
+        btn.saveBlockedPubkeys?.addEventListener("click", () => this.ui.toggleSettingsPanel(false));
 
         inputs.darkMode?.addEventListener("change", () => {
             try {
@@ -112,6 +112,22 @@ export class SettingsUIHandler {
             return;
         }
         this._updateViewer({ pubkey });
+    }
+
+    applyStorageChange(key) {
+        const { client, storage } = this;
+        if (key === "relays" || key === null) {
+            client.connect();
+            client.startSubscriptions();
+            this.updateRelayList({ resetDraft: !this.relayDraftDirty });
+        }
+        if (key === "viewerSettings" || key === null) {
+            const input = this.dom.inputs.publicKey;
+            const previous = client.viewer.pubkey;
+            const unchanged = input.value === (previous ? NostrCodec.toNpub(previous) : "");
+            client.applyViewerSettings(storage.getViewerSettings());
+            this.syncViewer({ resetInput: unchanged });
+        }
     }
 
     _updateViewer(changes) {
@@ -176,6 +192,7 @@ export class SettingsUIHandler {
         this.dom.status.relayImport.textContent = "";
         container.innerHTML = "";
         this.storage.getRelays().forEach((relay) => this._appendRelayRow(relay));
+        this.relayDraftDirty = false;
     }
 
     _updateRelayRowStatus(row) {
@@ -206,20 +223,21 @@ export class SettingsUIHandler {
 
         const input = row.querySelector(".relay-url-input");
         input.value = url;
+        this.relayDraftDirty = true;
+        row.oninput = () => { this.relayDraftDirty = true; };
         input.oninput = () => this._updateRelayRowStatus(row);
         this._updateRelayRowStatus(row);
         row.querySelector(".relay-read").checked = read;
         row.querySelector(".relay-write").checked = write;
-        row.querySelector(".btn-delete-relay").onclick = () => row.remove();
+        row.querySelector(".btn-delete-relay").onclick = () => {
+            this.relayDraftDirty = true;
+            row.remove();
+        };
         container.appendChild(row);
     }
 
     _isValidRelayUrl(url) {
         return parseRelayUrl(url) !== null;
-    }
-
-    _relayKey(url) {
-        return parseRelayUrl(url).href.replace(/\/+$/, "");
     }
 
     _getDraftRelays() {
@@ -240,7 +258,7 @@ export class SettingsUIHandler {
                 return null;
             }
 
-            const key = this._relayKey(url);
+            const key = relayKey(url);
             if (seen.has(key)) {
                 alert(UI_STRINGS.DUPLICATE_RELAY);
                 return null;
@@ -399,7 +417,7 @@ export class SettingsUIHandler {
         status.textContent = "";
         const draft = this._getDraftRelays();
         if (!draft) return;
-        const seen = new Set(draft.map(({ url }) => this._relayKey(url)));
+        const seen = new Set(draft.map(({ url }) => relayKey(url)));
         const additions = [];
         let truncated = false;
         let hasValidRelay = false;
@@ -408,7 +426,7 @@ export class SettingsUIHandler {
             if (!this._isValidRelayUrl(url) || typeof flags?.read !== "boolean" ||
                 typeof flags.write !== "boolean") continue;
             hasValidRelay = true;
-            const key = this._relayKey(url);
+            const key = relayKey(url);
             if (seen.has(key)) continue;
             if (seen.size >= CONFIG.MAX_RELAYS) {
                 truncated = true;
@@ -447,8 +465,8 @@ export class SettingsUIHandler {
             return;
         }
 
-        const key = this._relayKey(url);
-        if (relays.some((relay) => this._relayKey(relay.url) === key)) {
+        const key = relayKey(url);
+        if (relays.some((relay) => relayKey(relay.url) === key)) {
             alert(UI_STRINGS.DUPLICATE_RELAY);
             return;
         }
@@ -493,11 +511,6 @@ export class SettingsUIHandler {
         this.ui.rerenderTimelines();
     }
 
-    _saveNgWords() {
-        alert(UI_STRINGS.SAVE_NG_SUCCESS);
-        this.ui.toggleSettingsPanel(false);
-    }
-
     _addBlockedPubkey() {
         const input = this.dom.inputs.blockedPubkey;
         const rawValue = input?.value?.trim();
@@ -523,11 +536,6 @@ export class SettingsUIHandler {
         this.updateBlockedPubkeyList();
         this.ui.rerenderTimelines();
     }
-
-    _saveBlockedPubkeys() {
-        alert(UI_STRINGS.SAVE_BLOCKED_SUCCESS);
-        this.ui.toggleSettingsPanel(false);
-    }
 }
 
 export class UIManager {
@@ -542,6 +550,7 @@ export class UIManager {
         this.referencedEventsDirty = false;
         this.profileRefreshQueue = new Set();
         this.settingsHandler = null;
+        this.profileOnlyIds = new Set();
         this.events = [];
         this.timelineEventIds = new Set();
         this.homeLoading = false;
@@ -708,7 +717,7 @@ export class UIManager {
             if (!address) return;
             try {
                 await navigator.clipboard.writeText(address);
-                alert(UI_STRINGS.COPY_LIGHTNING_SUCCESS);
+                alert(`${UI_STRINGS.COPY_LIGHTNING_SUCCESS}\n${address}`);
             } catch {
                 alert(UI_STRINGS.COPY_LIGHTNING_FAILED);
             }
@@ -933,6 +942,8 @@ export class UIManager {
         const publishButton = this.dom.buttons.publish;
         const clearButton = this.dom.buttons.clearCompose;
 
+        const draft = input.value;
+        const reply = this.replyTarget;
         this.publishInFlight = true;
 
         if (publishButton) {
@@ -952,7 +963,7 @@ export class UIManager {
             const quoteTags = quoteRefs.map((ref) => [
                 "q",
                 ref.id,
-                ref.relays?.[0] ?? "",
+                publicRelayHint(ref.relays?.[0]),
                 ref.author ?? "",
             ]);
 
@@ -966,6 +977,7 @@ export class UIManager {
             );
 
             this.renderEvent(event);
+            if (input.value !== draft || this.replyTarget !== reply) return;
             this._clearReplyTarget();
 
             input.value = "";
@@ -1005,6 +1017,7 @@ export class UIManager {
         if (this.hasReadRelay !== hasReader) {
             this.hasReadRelay = hasReader;
             this.eventBuffer = [];
+            this.profileOnlyIds.clear();
             this.events = [];
             this.timelineEventIds.clear();
             this.referencedEvents.clear();
@@ -1086,7 +1099,7 @@ export class UIManager {
             redraw ||= this._updateReferenceStatus(this.dom.timeline) ||
                 this._updateReferenceStatus(this.dom.profileTimeline);
             for (const { event, profile } of batch) {
-                if (profile) this.renderProfileEvent(event);
+                if (profile) this.storeProfileEvent(event);
                 else this.renderEvent(event);
             }
         } finally {
@@ -1098,12 +1111,15 @@ export class UIManager {
         this.profileRefreshQueue.clear();
     }
 
-    _storeEvent(ev) {
+    _storeEvent(ev, profile = false) {
         if (!ev?.id) return false;
 
         if (!this.events.some((item) => item.id === ev.id)) {
+            if (profile) this.profileOnlyIds.add(ev.id);
             this.events.push(ev);
             this.events.sort((a, b) => this._compareEvents(a, b));
+            this._trimStoredEvents();
+        } else if (!profile && this.profileOnlyIds.delete(ev.id)) {
             this._trimStoredEvents();
         }
 
@@ -1111,13 +1127,33 @@ export class UIManager {
     }
 
     _trimStoredEvents() {
-        if (this.events.length <= CONFIG.MAX_STORED_EVENTS) return;
-
-        const removedEvents = this.events.splice(0, this.events.length - CONFIG.MAX_STORED_EVENTS);
-        removedEvents.forEach((event) => {
-            this.timelineEventIds.delete(event.id);
+        // Both sets share the sorted array, but each has its own retention limit.
+        const limit = this.profilePubkey ? CONFIG.PROFILE_TIMELINE_LIMIT : 0;
+        let home = this.events.length - this.profileOnlyIds.size;
+        if (home > CONFIG.MAX_STORED_EVENTS) {
+            for (const event of this.events) {
+                if (home <= CONFIG.MAX_STORED_EVENTS) break;
+                if (this.profileOnlyIds.has(event.id)) continue;
+                home--;
+                if (this.timelineEventIds.delete(event.id) && !this.threadRootId) {
+                    this.dom.timeline?.querySelector(`[data-id="${CSS.escape(event.id)}"]`)?.remove();
+                }
+                this.profileOnlyIds.add(event.id);
+            }
+        }
+        // Retain only the newest overflow belonging to the open profile.
+        let retained = 0;
+        for (let i = this.events.length - 1; i >= 0 && this.profileOnlyIds.size > retained; i--) {
+            const event = this.events[i];
+            if (!this.profileOnlyIds.has(event.id)) continue;
+            if (event.pubkey === this.profilePubkey && retained < limit) {
+                retained++;
+                continue;
+            }
+            this.profileOnlyIds.delete(event.id);
+            this.events.splice(i, 1);
             this._removeRenderedEvent(event.id);
-        });
+        }
     }
 
     _removeRenderedEvent(id) {
@@ -1132,6 +1168,10 @@ export class UIManager {
         if (!this.hasReadRelay || !ev?.id) return;
 
         if (!this._storeEvent(ev)) return;
+        if (this.profileOnlyIds.has(ev.id)) {
+            if (!this._shouldHideEvent(ev)) this._renderProfileEvent(ev);
+            return;
+        }
         const home = this.client.matchesHomeAuthor(ev.pubkey);
         if (home) this.timelineEventIds.add(ev.id);
 
@@ -1146,18 +1186,13 @@ export class UIManager {
     }
 
     storeProfileEvent(ev) {
-        if (!ev?.id) return;
-
-        if (!this._storeEvent(ev)) return;
+        if (!ev?.id || ev.pubkey !== this.profilePubkey) return;
+        if (!this._storeEvent(ev, true)) return;
         this.client.requestProfiles([ev.pubkey]);
 
         if (this.profilePubkey && ev.pubkey === this.profilePubkey && !this._shouldHideEvent(ev)) {
             this._renderProfileEvent(ev);
         }
-    }
-
-    renderProfileEvent(ev) {
-        this.storeProfileEvent(ev);
     }
 
     storeReferencedEvent(event) {
@@ -1300,8 +1335,8 @@ export class UIManager {
 
         const repostTarget = ev.kind === NOSTR_KINDS.REPOST ? this._getRepostTarget(ev) : ev;
         if (repostTarget) el.dataset.targetId = repostTarget.id;
-        const reacted = Boolean(repostTarget && this.client.reactedEventIds.has(repostTarget.id));
-        const reposted = Boolean(repostTarget && this.client.repostedEventIds.has(repostTarget.id));
+        const reacted = Boolean(repostTarget && this.client.reactedEventIds.has(this.client.actionKey(repostTarget.id)));
+        const reposted = Boolean(repostTarget && this.client.repostedEventIds.has(this.client.actionKey(repostTarget.id)));
         const profile = this.profiles.getProfile(ev.pubkey ?? "");
         const shortPubkey = this._escape(this._formatNpub(ev.pubkey ?? "").short);
         el.innerHTML = `
@@ -1332,7 +1367,7 @@ export class UIManager {
         };
 
         const reactionButton = el.querySelector(".btn-reaction");
-        reactionButton.disabled = !repostTarget || reacted;
+        reactionButton.disabled = !repostTarget || (reacted && Boolean(this.client.viewer.pubkey));
         reactionButton.onclick = async (e) => {
             const button = e.currentTarget;
 
@@ -1342,7 +1377,8 @@ export class UIManager {
             button.disabled = true;
 
             try {
-                await this.client.sendReaction(repostTarget);
+                const reaction = await this.client.sendReaction(repostTarget);
+                if (reaction && !this.client.reactedEventIds.has(this.client.actionKey(repostTarget.id))) return;
                 this._completeNoteAction(repostTarget.id, "reaction");
             } catch (err) {
                 // 失敗した場合だけ再操作可能にする
@@ -1361,7 +1397,7 @@ export class UIManager {
         this._enableNoteThreadTap(el, repostTarget);
 
         const repostButton = el.querySelector(".btn-repost");
-        repostButton.disabled = !repostTarget || reposted;
+        repostButton.disabled = !repostTarget || (reposted && Boolean(this.client.viewer.pubkey));
         repostButton.onclick = async (e) => {
             const button = e.currentTarget;
 
@@ -1377,7 +1413,9 @@ export class UIManager {
                     this.renderEvent(repostEvent);
                 }
 
-                this._completeNoteAction(repostTarget.id, "repost");
+                if (!repostEvent || this.client.repostedEventIds.has(this.client.actionKey(repostTarget.id))) {
+                    this._completeNoteAction(repostTarget.id, "repost");
+                }
             } catch (err) {
                 button.disabled = false;
                 alert(err.message);
@@ -1432,7 +1470,7 @@ export class UIManager {
         const selector = `[data-target-id="${CSS.escape(eventId)}"] .btn-${action}`;
         for (const view of [this.dom.timeline, this.dom.profileTimeline]) {
             for (const button of view?.querySelectorAll(selector) ?? []) {
-                button.disabled = true;
+                button.disabled = Boolean(this.client.viewer.pubkey);
                 button.dataset.complete = "";
                 button.setAttribute("aria-label", label);
                 button.title = label;
@@ -1523,8 +1561,14 @@ export class UIManager {
     }
 
     _renderNoteBody(event, target) {
-        const isRepost = event.kind === NOSTR_KINDS.REPOST;
         const missing = new Set();
+        const html = this._formatNoteBody(event, target, missing);
+        if (missing.size) this.client.requestEvents([...missing]);
+        return html;
+    }
+
+    _formatNoteBody(event, target, missing) {
+        const isRepost = event.kind === NOSTR_KINDS.REPOST;
         const placeholder = (id) => {
             missing.add(id);
             return this._referencePlaceholder(id);
@@ -1554,7 +1598,6 @@ export class UIManager {
             original = target ? this._renderEmbeddedEvent(target, ids) :
                 placeholder(EventReference.getRepostTargetId(event));
         }
-        if (missing.size) this.client.requestEvents([...missing]);
         const replyHtml = reply ? this._renderReplyContext(this._findKnownEvent(reply.id), reply) : "";
         const text = isRepost ? "再投稿" :
             this._formatContent(ids.size ? EventReference.stripFromText(event.content, ids) : event.content);
@@ -1610,10 +1653,11 @@ export class UIManager {
 
         if (!rootRef?.id || this.threadRootId === rootRef.id) return;
 
-        if (!this._findKnownEvent(event.id)) this.storeReferencedEvent(event);
+        if (this.profileOnlyIds.has(event.id) || !this._findKnownEvent(event.id)) this.storeReferencedEvent(event);
 
         this.threadRootId = rootRef.id;
         this.profilePubkey = null;
+        this._trimStoredEvents();
 
         this.client.stopProfileNotes();
         this.client.requestEvents([rootRef.id], { priority: true });
@@ -1647,6 +1691,10 @@ export class UIManager {
         pubkey = NostrCodec.normalizePubkey(pubkey);
 
         this.threadRootId = null;
+        if (pubkey !== this.profilePubkey) {
+            this.profilePubkey = null;
+            this._trimStoredEvents();
+        }
         this.profilePubkey = pubkey;
         this._syncHomeLoader();
         this.client.requestProfiles([pubkey], { priority: true });
@@ -1719,6 +1767,7 @@ export class UIManager {
     showTimeline() {
         this.client.stopProfileNotes();
         this.profilePubkey = null;
+        this._trimStoredEvents();
         this.threadRootId = null;
         this.dom.profilePage.hidden = true;
         this.dom.profilePage.setAttribute("aria-hidden", "true");
