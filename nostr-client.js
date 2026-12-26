@@ -1,3 +1,4 @@
+import { publicRelayHint, relayKey } from "./nostr-stores.js";
 import { CONFIG, NOSTR_KINDS, UI_STRINGS } from "./config.js";
 import { EventReference } from "./event-reference.js";
 import { RelayInbox } from "./relay-inbox.js";
@@ -28,7 +29,6 @@ export class NostrClient {
 
         this.sockets = [];
         this.subId = null;
-        this.profileNotesSubId = null;
         this.activeProfileNotesSubId = null;
         this.profileNotesPubkey = null;
         this.profileReqSerial = 0;
@@ -76,7 +76,7 @@ export class NostrClient {
     _attachSocketListeners(ws) {
         ws.onopen = () => {
             if (ws._intentionalClose) return;
-            console.log("Relay connected:", ws._relayUrl);
+            console.log("Relay connected");
             this.reconnectAttempts.delete(ws._relayUrl);
             this._clearReconnectTimer(ws._relayUrl);
             this._notifyStatus();
@@ -103,7 +103,7 @@ export class NostrClient {
             this.homeSubscriptions.delete(ws);
             this._settleHomeHistory(ws);
             if (ws._intentionalClose) return;
-            console.log("Relay disconnected:", ws._relayUrl);
+            console.log("Relay disconnected");
 
             // ACKを返す前に切断されたリレーを失敗として記録
             this._recordRelayDisconnect(ws._relayUrl);
@@ -118,7 +118,7 @@ export class NostrClient {
         };
 
         ws.onerror = (err) => {
-            console.error("Relay error:", ws._relayUrl, err);
+            console.error("Relay error");
             ws.close();
         };
 
@@ -159,7 +159,7 @@ export class NostrClient {
             try {
                 this.sockets.push(this._createSocket(relay));
             } catch (err) {
-                console.error("Failed to create relay socket:", relay.url, err);
+                console.error("Failed to create relay socket");
             }
         });
     }
@@ -227,25 +227,28 @@ export class NostrClient {
         if (alreadyOpen) return;
 
         this.sockets = this.sockets.filter((socket) => socket._relayUrl !== url);
-        console.log("Reconnecting relay:", url);
+        console.log("Reconnecting relay");
         this._clearRequestCaches();
 
         try {
             this.sockets.push(this._createSocket(relay));
         } catch (err) {
-            console.error("Failed to reconnect relay:", url, err);
+            console.error("Failed to reconnect relay");
         }
     }
 
     getRelayStatus(url) {
-        const normalize = (value) => value.replace(/\/+$/, "");
-        const ws = this.sockets.find((socket) => normalize(socket._relayUrl) === normalize(url));
+        const ws = this.sockets.find((socket) => relayKey(socket._relayUrl) === relayKey(url));
         return ws?.readyState === WebSocket.OPEN;
     }
 
     updateViewerSettings(changes) {
+        const current = this.storage.getViewerSettings();
+        this.applyViewerSettings(this.storage.saveViewerSettings({ ...current, ...changes }));
+    }
+
+    applyViewerSettings(next) {
         const previous = this.viewer;
-        const next = this.storage.saveViewerSettings({ ...previous, ...changes });
         this.viewer = next;
         const keyChanged = next.pubkey !== previous.pubkey;
         if (keyChanged) {
@@ -253,6 +256,8 @@ export class NostrClient {
             this._cancelList("follow");
             this._cancelList("mute");
             this.listVersions.clear();
+            this.actionSigner = next.pubkey;
+            this.onAccountChange?.();
         }
 
         if (next.timelineMode !== previous.timelineMode || (keyChanged && next.timelineMode === "follow")) {
@@ -586,7 +591,7 @@ export class NostrClient {
             return true;
         } catch (err) {
             this._finishOneShotOnSocket(subId, socket);
-            console.warn("Failed to send relay subscription:", socket._relayUrl, err);
+            console.warn("Failed to send relay subscription");
             return false;
         }
     }
@@ -612,7 +617,7 @@ export class NostrClient {
             try {
                 socket.send(JSON.stringify(["CLOSE", subId]));
             } catch (err) {
-                console.warn("Failed to close relay subscription:", socket._relayUrl, err);
+                console.warn("Failed to close relay subscription");
             }
         }
 
@@ -643,13 +648,12 @@ export class NostrClient {
         this.profileNotesPubkey = normalized;
         this.seenProfileEventIds.clear();
         const previousSubId = this.activeProfileNotesSubId;
-        this.profileNotesSubId = `profile-notes-${this.profileReqSerial += 1}`;
+        this.activeProfileNotesSubId = `profile-notes-${this.profileReqSerial += 1}`;
         this.sockets.forEach((ws) => this._sendProfileNotesSubscription(ws, previousSubId));
-        this.activeProfileNotesSubId = this.profileNotesSubId;
     }
 
     stopProfileNotes() {
-        const subId = this.activeProfileNotesSubId ?? this.profileNotesSubId;
+        const subId = this.activeProfileNotesSubId;
         if (subId) {
             this.sockets.forEach((ws) => {
                 if (ws._read && ws.readyState === WebSocket.OPEN) {
@@ -659,7 +663,6 @@ export class NostrClient {
         }
 
         this.profileNotesPubkey = null;
-        this.profileNotesSubId = null;
         this.activeProfileNotesSubId = null;
         this.seenProfileEventIds.clear();
     }
@@ -686,8 +689,8 @@ export class NostrClient {
     _sendProfileNotesSubscription(ws, previousSubId = null) {
         if (!ws._read || ws.readyState !== WebSocket.OPEN) return;
         if (!this.profileNotesPubkey) return;
-        if (!this.profileNotesSubId) {
-            this.profileNotesSubId = `profile-notes-${this.profileReqSerial += 1}`;
+        if (!this.activeProfileNotesSubId) {
+            this.activeProfileNotesSubId = `profile-notes-${this.profileReqSerial += 1}`;
         }
 
         if (previousSubId) {
@@ -695,7 +698,7 @@ export class NostrClient {
         }
         ws.send(JSON.stringify([
             "REQ",
-            this.profileNotesSubId,
+            this.activeProfileNotesSubId,
             {
                 kinds: [NOSTR_KINDS.TEXT, NOSTR_KINDS.REPOST],
                 authors: [this.profileNotesPubkey],
@@ -1035,6 +1038,25 @@ export class NostrClient {
         return this._signAndBroadcast(signer, event);
     }
 
+    actionKey(id, pubkey = this.viewer.pubkey ?? this.actionSigner) {
+        return `${pubkey}:${id}`;
+    }
+
+    async _sendAction(target, completed, pending, send) {
+        const account = await this._getSigner();
+        const key = this.actionKey(target.id, account.pubkey);
+        if (!this.viewer.pubkey && this.actionSigner !== account.pubkey) {
+            this.actionSigner = account.pubkey;
+            this.onAccountChange?.();
+        }
+        if (completed.has(key)) return;
+        return this._runSingleFlight(pending, key, async () => {
+            const signed = await send.call(this, target, account);
+            completed.add(key);
+            return signed;
+        });
+    }
+
     sendReaction(target) {
         // Never sign a reaction to a wrapper or to an unverified e/p hint.
         if (target?.kind === NOSTR_KINDS.REPOST) {
@@ -1043,18 +1065,11 @@ export class NostrClient {
         if (target?.kind !== NOSTR_KINDS.TEXT || !this.validator.isEventAuthentic(target)) {
             return Promise.reject(new Error(UI_STRINGS.INVALID_REACTION_TARGET));
         }
-        const targetId = target.id;
-        if (this.reactedEventIds.has(targetId)) return;
-
-        return this._runSingleFlight(
-            this.pendingReactionSends,
-            targetId,
-            () => this._sendReaction(target, targetId)
-        );
+        return this._sendAction(target, this.reactedEventIds, this.pendingReactionSends, this._sendReaction);
     }
 
-    async _sendReaction(target, targetId) {
-        const { signer, pubkey } = await this._getSigner();
+    _sendReaction(target, { signer, pubkey }) {
+        const targetId = target.id;
         const event = {
             kind: NOSTR_KINDS.REACTION,
             content: "+",
@@ -1066,33 +1081,19 @@ export class NostrClient {
             pubkey,
         };
 
-        const signed = await this._signAndBroadcast(signer, event);
-
-        this.reactedEventIds.add(targetId);
-        return signed;
+        return this._signAndBroadcast(signer, event);
     }
 
-    sendRepost(target) {
-        const targetId = String(target?.id ?? "").toLowerCase();
-
-        if (!/^[0-9a-f]{64}$/.test(targetId)) return;
-        if (this.repostedEventIds.has(targetId)) return;
-
-        return this._runSingleFlight(
-            this.pendingRepostSends,
-            targetId,
-            () => this._sendRepost(target, targetId)
-        );
-    }
-
-    async _sendRepost(target, targetId) {
-        if (target.kind !== NOSTR_KINDS.TEXT || !this.validator.isEventAuthentic(target)) {
+    async sendRepost(target) {
+        if (target?.kind !== NOSTR_KINDS.TEXT || !this.validator.isEventAuthentic(target)) {
             throw new Error(UI_STRINGS.INVALID_REPOST_TARGET);
         }
+        return this._sendAction(target, this.repostedEventIds, this.pendingRepostSends, this._sendRepost);
+    }
 
-        const { signer, pubkey } = await this._getSigner();
-        const relayUrl = target._relayUrl ||
-            this.sockets.find((ws) => ws._read && ws.readyState === WebSocket.OPEN)?._relayUrl || "";
+    _sendRepost(target, { signer, pubkey }) {
+        const targetId = target.id;
+        const relayUrl = publicRelayHint(target._relayUrl);
         const event = {
             kind: NOSTR_KINDS.REPOST,
             content: "",
@@ -1104,14 +1105,11 @@ export class NostrClient {
             pubkey,
         };
 
-        const signed = await this._signAndBroadcast(signer, event);
-
-        this.repostedEventIds.add(targetId);
-        return signed;
+        return this._signAndBroadcast(signer, event);
     }
 
     _checkSigner(pubkey) {
-        const registered = this.viewer.pubkey;
+        const registered = (this.storage.getViewerSettings?.() ?? this.viewer).pubkey;
         if (registered && registered !== pubkey) throw new Error(UI_STRINGS.SIGNER_MISMATCH);
     }
 

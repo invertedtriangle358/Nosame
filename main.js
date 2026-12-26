@@ -51,6 +51,12 @@ window.addEventListener("DOMContentLoaded", async () => {
         }
     };
 
+    client.onAccountChange = () => ui.rerenderTimelines({ preserveScroll: true });
+    window.addEventListener("storage", ({ key, storageArea }) => {
+        if (storageArea !== localStorage) return;
+        ui.settingsHandler.applyStorageChange(key);
+    });
+
     // ステップ5：Nostr 通信開始
     client.connect();
     client.startSubscriptions();

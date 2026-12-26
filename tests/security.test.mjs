@@ -442,7 +442,7 @@ test("reactions to inline reposts and originals share one verified target and AC
     assert.equal(signs, 0);
 
     const operation = client.sendReaction(repost);
-    assert.equal(client.sendReaction(original), operation);
+    const concurrent = client.sendReaction(original);
     await setImmediate();
     const [[type, event]] = socket.sent;
     assert.equal(type, "EVENT");
@@ -451,7 +451,8 @@ test("reactions to inline reposts and originals share one verified target and AC
     assert.equal(client.reactedEventIds.size, 0);
     feed(client, socket, "OK", event.id, true, "");
     await operation;
-    assert.deepEqual([...client.reactedEventIds], [original.id]);
+    assert.equal((await concurrent).id, event.id);
+    assert.deepEqual([...client.reactedEventIds], [client.actionKey(original.id, author)]);
     await client.sendReaction(repost);
     await client.sendReaction(original);
     assert.equal(signs, 1);

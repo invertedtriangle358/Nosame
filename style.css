@@ -694,11 +694,6 @@ body.is-resizing-composer {
     content: "✓";
 }
 
-.repost-alert {
-    color: #004567;
-    border-right: 1.5px solid #004567;
-}
-
 /* ==============================
    設定パネル
 ============================== */
@@ -1124,32 +1119,6 @@ body.is-resizing-composer {
 /* ==============================
    投稿カード補助
 ============================== */
-.note-header {
-    display: flex;
-    align-items: center;
-    margin-bottom: 5px;
-}
-
-.profile-icon {
-    width: 50px;
-    height: 50px;
-    border-radius: 50%;
-    margin-right: 8px;
-    object-fit: cover;
-    border: 1px solid #ddd;
-}
-
-.author-name {
-    font-weight: bold;
-    color: #444;
-}
-
-.pubkey-short {
-    font-size: 0.8em;
-    color: #fff;
-    margin-left: 5px;
-}
-
 /* 引用は本文と同じ向きに並べ、収まりきらない部分だけ横に送れるようにする。 */
 .note:has(> .note-reading) {
     max-width: 560px;

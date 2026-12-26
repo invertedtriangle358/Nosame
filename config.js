@@ -127,8 +127,6 @@ export const UI_STRINGS = {
     TOO_MANY_RELAYS: "登録できるリレーの上限に達しました。",
     INVALID_PUBKEY: "有効な hex 公開鍵 または npub を入力してください。",
     SAVE_RELAY_SUCCESS: "接続設定を保存しました。",
-    SAVE_NG_SUCCESS: "禁句を保存しました。",
-    SAVE_BLOCKED_SUCCESS: "遮断公開鍵を保存しました。",
     DUPLICATE_RELAY: "そのリレーはすでに登録されています。",
     DUPLICATE_NG: "その禁句はすでに登録されています。",
     DUPLICATE_BLOCKED_PUBKEY: "その公開鍵はすでに遮断されています。",

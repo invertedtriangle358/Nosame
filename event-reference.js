@@ -1,3 +1,4 @@
+import { publicRelayHint } from "./nostr-stores.js";
 import { CONFIG, NOSTR_KINDS } from "./config.js";
 import { NostrCodec } from "./nostr-codec.js";
 
@@ -121,11 +122,7 @@ export class EventReference {
         return {
             id: event.id.toLowerCase(),
 
-            relays:
-                typeof event._relayUrl === "string" &&
-                event._relayUrl
-                    ? [event._relayUrl]
-                    : [],
+            relays: [publicRelayHint(event._relayUrl)].filter(Boolean),
 
             author: this.isHexId(event.pubkey)
                 ? event.pubkey.toLowerCase()
@@ -279,7 +276,7 @@ export class EventReference {
                     [
                         "e",
                         rootReference.id,
-                        rootReference.relays[0] ?? "",
+                        publicRelayHint(rootReference.relays[0]),
                         "root",
                         rootReference.author,
                     ],
