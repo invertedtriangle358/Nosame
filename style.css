@@ -1264,6 +1264,7 @@ body.is-resizing-composer {
     line-height: 1.15;
     color: #324a68;
     letter-spacing: 0.08em;
+    padding-inline-start: 0.2em;
     max-height: 300px;
     max-width: 220px;
     overflow: hidden;
