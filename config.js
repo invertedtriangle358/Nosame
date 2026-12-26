@@ -89,7 +89,6 @@ export const UI_STRINGS = {
     INVALID_CONTENT: "禁句を含むか、文字数制限を超えています。",
     BLOCKED_PUBKEY: "この公開鍵は遮断されています。",
     NIP07_REQUIRED: "NIP-07対応のNostr拡張機能が必要です。",
-    RELAY_IMPORT_UNSUPPORTED: "公開鍵を登録するか、NIP-07対応の拡張機能を使用してください。",
     RELAY_IMPORT_FAILED: "リレーリストを取得できませんでした。",
     EXTENSION_RELAYS_FAILED: "拡張機能からリレーを取得できませんでした。",
     PUBLIC_RELAYS_FAILED: "公開リレーリストを取得できませんでした。",

@@ -1170,6 +1170,10 @@ body.is-resizing-composer {
     overflow: visible;
 }
 
+.note-reading > .embedded-note:last-child {
+    margin-block-end: 6px;
+}
+
 .reference-status {
     font-size: 0.85em;
 }
@@ -1260,6 +1264,7 @@ body.is-resizing-composer {
     line-height: 1.15;
     color: #324a68;
     letter-spacing: 0.08em;
+    padding-inline-start: 0.2em;
     max-height: 300px;
     max-width: 220px;
     overflow: hidden;
@@ -1380,7 +1385,7 @@ body.is-resizing-composer {
         align-items: flex-start;
         justify-content: flex-start;
         gap: 10px;
-        width: min(246px, 100%);
+        width: 100%;
     }
 
     .profile-name {
@@ -1413,9 +1418,8 @@ body.is-resizing-composer {
 
     .profile-bio {
         grid-area: auto;
-        width: min(260px, 100%);
         min-height: calc(1lh + 20px);
-        max-height: 96px;
+        max-height: calc(4lh + 20px);
         padding: 10px;
         margin-top: 0;
         line-height: 1.55;
@@ -1436,5 +1440,15 @@ body.is-resizing-composer {
     .profile-page[aria-hidden="false"] {
         display: grid;
         grid-template-columns: min(42%, 260px) minmax(0, 1fr);
+    }
+
+    /* 投稿カードの上下端にプロフィール欄を揃える。 */
+    .profile-info {
+        margin-block: 10px 8px;
+    }
+
+    .profile-bio {
+        flex: 1;
+        max-height: none;
     }
 }

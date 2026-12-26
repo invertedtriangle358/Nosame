@@ -295,7 +295,7 @@ test("reconnect timers recheck permissions, never fall back, and cannot revive d
 
 function importDraft(t, draft, relays = [both]) {
     const { storage, client, created } = setup(t, relays);
-    window.nostr = {};
+    window.nostr = { getPublicKey: async () => pubkey };
     const button = { disabled: false };
     const status = { textContent: "", scrollIntoView: t.mock.fn() };
     const dom = { buttons: { getRelays: button }, status: { relayImport: status }, lists: { relays: {} } };
@@ -307,9 +307,12 @@ function importDraft(t, draft, relays = [both]) {
 
 test("NIP-07 imports only new valid relays with explicit permissions into the current draft", async (t) => {
     const draft = [reader];
-    const { handler, storage, created, status, button } = importDraft(t, draft);
+    const { handler, storage, created, status, button, client } = importDraft(t, draft);
+    const [ws] = client.sockets;
+    ws.open();
     let requests = 0;
     window.nostr = {
+        getPublicKey: async () => pubkey,
         async getRelays() {
             requests++;
             return {
@@ -329,34 +332,73 @@ test("NIP-07 imports only new valid relays with explicit permissions into the cu
     assert.equal(button.disabled, true);
     const duplicate = handler._importRelays();
     draft.push({ ...both, write: false });
+    await setImmediate();
+    ws.feed("EOSE", ws.requests()[0][1]);
     await Promise.all([pending, duplicate]);
     assert.equal(requests, 1);
     assert.equal(button.disabled, false);
     assert.deepEqual(draft, [reader, { ...both, write: false }, writer, disabled, { ...reader, url: "wss://new.invalid" }]);
     assert.match(status.textContent, /3件/);
     assert.deepEqual(status.scrollIntoView.mock.calls[0].arguments, [{ block: "nearest" }]);
-    await handler._importRelays();
+    const repeated = handler._importRelays();
+    await setImmediate();
+    ws.feed("EOSE", ws.requests().at(-1)[1]);
+    await repeated;
     assert.equal(status.textContent, UI_STRINGS.RELAY_IMPORT_EMPTY);
     assert.deepEqual(storage.getRelays(), [both]);
     assert.deepEqual(created, [both.url]);
 });
 
-test("NIP-07 handles unsupported, rejected and stale requests and respects the relay limit", async (t) => {
+test("a viewing key cannot substitute for missing, denied, invalid or timed-out NIP-07 access", async (t) => {
+    const timeout = CONFIG.ONE_SHOT_SUBSCRIPTION_TIMEOUT_MS;
+    t.after(() => { CONFIG.ONE_SHOT_SUBSCRIPTION_TIMEOUT_MS = timeout; });
+    CONFIG.ONE_SHOT_SUBSCRIPTION_TIMEOUT_MS = 20;
+    const draft = [reader];
+    const { handler, client, status, button } = importDraft(t, draft);
+    client.updateViewerSettings({ pubkey });
+    const [ws] = client.sockets;
+    ws.open();
+    const getRelays = t.mock.fn(() => ({ [writer.url]: writer }));
+    for (const provider of [
+        undefined,
+        { getRelays },
+        { getRelays, getPublicKey: async () => { throw new Error("denied"); } },
+        { getRelays, getPublicKey: async () => "invalid" },
+        { getRelays, getPublicKey: () => new Promise(() => {}) },
+    ]) {
+        window.nostr = provider;
+        await handler._importRelays();
+        assert.equal(button.disabled, false);
+        assert.equal(status.textContent, provider?.getPublicKey ? UI_STRINGS.PUBLIC_KEY_FAILED : UI_STRINGS.NIP07_REQUIRED);
+    }
+    assert.equal(await client.requestRelayList(undefined), null);
+    assert.deepEqual(ws.requests(), []);
+    assert.equal(getRelays.mock.callCount(), 0);
+    assert.deepEqual(draft, [reader]);
+});
+
+test("NIP-07 handles rejected and stale requests and respects the relay limit", async (t) => {
     const draft = Array.from({ length: 15 }, (_, i) => ({ ...reader, url: "wss://r" + i + ".invalid" }));
-    const { handler, button, status } = importDraft(t, draft);
-    await handler._importRelays();
-    assert.equal(status.textContent, UI_STRINGS.RELAY_IMPORT_UNSUPPORTED);
+    const { handler, button, status, client } = importDraft(t, draft);
+    const [ws] = client.sockets;
+    ws.open();
     window.nostr.getRelays = async () => { throw new Error("denied"); };
-    await handler._importRelays();
+    const rejected = handler._importRelays();
+    await setImmediate();
+    ws.feed("EOSE", ws.requests()[0][1]);
+    await rejected;
     assert.equal(status.textContent, UI_STRINGS.EXTENSION_RELAYS_FAILED);
     assert.equal(button.disabled, false);
     window.nostr.getRelays = async () => ({ [writer.url]: writer, [both.url]: both });
     const pending = handler._importRelays();
-    handler.relayRequest++;
-    button.disabled = false;
+    await setImmediate();
+    handler.cancelRelayImport();
     await pending;
     assert.equal(draft.length, 15);
-    await handler._importRelays();
+    const retried = handler._importRelays();
+    await setImmediate();
+    ws.feed("EOSE", ws.requests().at(-1)[1]);
+    await retried;
     assert.equal(draft.length, 16);
     assert.deepEqual(draft.at(-1), writer);
     assert.ok(status.textContent.includes(UI_STRINGS.TOO_MANY_RELAYS));
@@ -410,22 +452,28 @@ test("empty extension list imports the newest verified kind 10002 from readers i
     for (const ws of [first, second]) assert.deepEqual(ws.sent.at(-1), ["CLOSE", id]);
 });
 
-test("registered key takes priority, draft then extension win conflicts even if the public list arrives first", async (t) => {
+test("only the extension key selects kind 10002, while draft and extension permissions take priority", async (t) => {
     const draft = [disabled];
-    const { handler, client } = importDraft(t, draft);
-    client.updateViewerSettings({ pubkey });
+    const { handler, client, storage } = importDraft(t, draft);
+    const viewerKey = getPublicKey(new Uint8Array(32).fill(2));
+    client.updateViewerSettings({ pubkey: viewerKey });
     const [ws] = client.sockets;
     ws.open();
     let finish;
-    window.nostr.getPublicKey = t.mock.fn();
+    window.nostr.getPublicKey = t.mock.fn(async () => pubkey);
     window.nostr.getRelays = () => new Promise((resolve) => { finish = resolve; });
     const pending = handler._importRelays();
-    const [, id] = ws.requests()[0];
+    await setImmediate();
+    const [, id, filter] = ws.requests()[0];
+    assert.deepEqual(filter, { kinds: [10002], authors: [pubkey], limit: 1 });
+    ws.feed("EVENT", id, finalizeEvent({ kind: 10002, content: "", created_at: 200,
+        tags: [["r", "wss://viewer.invalid"]] }, new Uint8Array(32).fill(2)));
     ws.feed("EVENT", id, relayList([["r", reader.url + "/"], ["r", disabled.url], ["r", both.url]]));
     ws.feed("EOSE", id);
     finish({ [reader.url]: reader, [disabled.url]: both, [writer.url]: writer });
     await pending;
-    assert.equal(window.nostr.getPublicKey.mock.callCount(), 0);
+    assert.equal(window.nostr.getPublicKey.mock.callCount(), 1);
+    assert.equal(storage.getViewerSettings().pubkey, viewerKey);
     assert.deepEqual(draft, [disabled, reader, writer, both]);
 });
 
@@ -437,6 +485,7 @@ test("one relay source can fail or be unavailable without losing the other", asy
     ws.open();
     window.nostr.getRelays = () => { throw new Error("denied"); };
     let pending = handler._importRelays();
+    await setImmediate();
     let id = ws.requests().at(-1)[1];
     ws.feed("EVENT", id, relayList([["r", reader.url, "read"]]));
     ws.feed("EOSE", id);
@@ -444,11 +493,13 @@ test("one relay source can fail or be unavailable without losing the other", asy
     assert.deepEqual(draft, [reader]);
     window.nostr.getRelays = () => ({ [writer.url]: writer });
     pending = handler._importRelays();
+    await setImmediate();
     ws.feed("CLOSED", ws.requests().at(-1)[1], "denied");
     await pending;
     assert.deepEqual(draft, [reader, writer]);
-    delete window.nostr;
+    delete window.nostr.getRelays;
     pending = handler._importRelays();
+    await setImmediate();
     id = ws.requests().at(-1)[1];
     ws.feed("EOSE", id);
     await pending;
@@ -463,6 +514,7 @@ test("closing settings cancels queued and active relay lists and ignores a late 
     for (const open of [false, true]) {
         if (open) ws.open();
         const pending = handler._importRelays();
+        await setImmediate();
         if (open) ws.feed("EVENT", ws.requests()[0][1], relayList([["r", reader.url]]));
         handler.cancelRelayImport();
         await pending;
@@ -492,6 +544,7 @@ test("an unanswered extension prompt does not block the public list or keep the 
     ws.open();
     window.nostr.getRelays = () => new Promise(() => {});
     const pending = handler._importRelays();
+    await setImmediate();
     const [, id] = ws.requests()[0];
     ws.feed("EVENT", id, relayList([["r", reader.url, "read"]]));
     ws.feed("EOSE", id);

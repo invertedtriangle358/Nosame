@@ -252,7 +252,6 @@ export class NostrClient {
             // Cancel lists before freeing any queue slots for the new key.
             this._cancelList("follow");
             this._cancelList("mute");
-            this._cancelList("relays");
             this.listVersions.clear();
         }
 
@@ -273,7 +272,7 @@ export class NostrClient {
     _refreshMutes() {
         this._cancelList("mute");
         this.validator.publicMutes = null;
-        if (this.viewer.umbrellaEnabled) this._requestList("mute", NOSTR_KINDS.MUTE_LIST);
+        if (this.viewer.umbrellaEnabled) this._requestList("mute", NOSTR_KINDS.MUTE_LIST, this.viewer.pubkey);
         else this._setListStatus("mute", "off");
     }
 
@@ -300,7 +299,7 @@ export class NostrClient {
         this.onHomeLoading?.(true);
 
         if (this.viewer.timelineMode === "follow") {
-            this._requestList("follow", NOSTR_KINDS.FOLLOWS);
+            this._requestList("follow", NOSTR_KINDS.FOLLOWS, this.viewer.pubkey);
         } else {
             this._setListStatus("follow", "off");
             this._startHome();
@@ -389,7 +388,7 @@ export class NostrClient {
         this._drainOneShotSubscriptionQueue();
     }
 
-    _requestList(type, listKind, key = this.viewer.pubkey, resolve) {
+    _requestList(type, listKind, key, resolve) {
         const pendingKey = `${type}:${key}`;
         if (this.pendingOneShotKeys.has(pendingKey)) return resolve?.(null);
         if (!this._isHexPubkey(key) || this.pendingOneShotKeys.size >= CONFIG.MAX_PENDING_ONE_SHOT_KEYS ||
