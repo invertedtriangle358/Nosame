@@ -282,7 +282,6 @@
 
   <div class="profile-info">
     <div class="profile-heading">
-      <div id="profileName" class="profile-name"></div>
       <div class="profile-icon-shell">
         <button id="profileIconFallback" type="button"
                 class="profile-icon-fallback"
@@ -292,6 +291,23 @@
              alt="プロフィール画像"
              title="公開鍵をコピー"
              hidden />
+      </div>
+      <div class="profile-title">
+        <div id="profileName" class="profile-name" dir="auto"></div>
+      </div>
+      <div class="profile-details">
+        <div id="profileNip05" class="profile-address" hidden title="NIP-05（未確認）">
+          <span class="profile-at" aria-label="NIP-05（未確認）">@</span>
+          <span id="profileIdentifier" dir="ltr"></span>
+        </div>
+        <button id="profileLightning" class="profile-address" type="button" hidden
+                title="Lightningアドレスをコピー">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3"
+               stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M14 2 4 14l9-2-3 10L20 9l-9 2z"/>
+          </svg>
+          <span id="profileLud16" dir="ltr"></span>
+        </button>
       </div>
     </div>
     <div id="profileBio" class="profile-bio"></div>

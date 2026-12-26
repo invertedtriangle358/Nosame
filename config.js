@@ -132,6 +132,8 @@ export const UI_STRINGS = {
     DUPLICATE_RELAY: "そのリレーはすでに登録されています。",
     DUPLICATE_NG: "その禁句はすでに登録されています。",
     DUPLICATE_BLOCKED_PUBKEY: "その公開鍵はすでに遮断されています。",
+    COPY_LIGHTNING_SUCCESS: "Lightningアドレスをコピーしました。",
+    COPY_LIGHTNING_FAILED: "Lightningアドレスをコピーできませんでした。",
     COPY_NPUB_SUCCESS: "npub をコピーしました。",
     COPY_NPUB_FAILED: "npub をコピーできませんでした。",
 };

@@ -32,7 +32,7 @@
 }
 
 [data-theme="dark"] .menu-toggle,
-[data-theme="dark"] .profile-name,
+[data-theme="dark"] .profile-heading,
 [data-theme="dark"] .profile-bio {
     color: #eef3ff;
 }
@@ -1236,58 +1236,149 @@ body.is-resizing-composer {
 
 .profile-info {
     display: grid;
-    grid-template-columns: minmax(160px, 220px) 256px;
+    grid-template-columns: minmax(0, 1fr);
     grid-template-rows: auto minmax(0, 1fr);
     grid-template-areas:
-        "heading heading"
-        "bio bio";
-    gap:12px 20px;
-    margin-top:-20px;
+        "heading"
+        "bio";
+    gap: 12px;
+    margin-top: -20px;
     align-content: start;
     align-items: start;
     overflow-y: auto;
 }
 
+/* アイコンと名前を一つの枠で囲み、アドレスはその下に置く。 */
 .profile-heading {
+    --inset: 10px;
+    isolation: isolate;
     grid-area: heading;
-    display: flex;
-    align-items: flex-start;
-    gap: 20px;
+    display: grid;
+    grid-template-columns: calc(256px + 2 * var(--inset)) minmax(0, 1fr);
+    grid-template-rows: auto 1fr;
+    min-width: 0;
+    margin-top: 30px;
+    color: #182e46;
 }
 
-.profile-name {
-    justify-self: start;
-    writing-mode: vertical-rl;
-    text-orientation: mixed;
-    font-family: "Sawarabi Mincho", serif;
-    font-size: 40px;
-    line-height: 1.15;
-    color: #324a68;
-    letter-spacing: 0.08em;
-    padding-inline-start: 0.2em;
-    max-height: 300px;
-    max-width: 220px;
-    overflow: hidden;
-    margin: 30px 0 0 50px;
+/* アイコンと同心の円にし、名前につながる右上だけを直角にする。 */
+.profile-heading::before {
+    content: "";
+    grid-area: 1 / 1 / 3 / 2;
+    align-self: start;
+    justify-self: stretch;
+    aspect-ratio: 1;
+    border: 2px solid var(--c-accent-dark);
+    border-radius: 50% 0 50% 50%;
+    background: var(--c-bg-main);
+    pointer-events: none;
+}
+
+/* 文字を拡大しても隙間ができないように、名前の下線を円の裏まで延ばす。 */
+.profile-heading::after {
+    content: "";
+    grid-area: 1 / 1;
+    place-self: end;
+    z-index: -1;
+    width: 50%;
+    border-bottom: 2px solid var(--c-accent-dark);
+    pointer-events: none;
 }
 
 .profile-icon-shell {
-    justify-self: start;
+    grid-area: 1 / 1 / 3 / 2;
+    align-self: start;
     position: relative;
-    width: 256px;
-    height: 256px;
-    flex: none;
-    margin-top: 30px;
-    transform: none;
+    z-index: 1;
+    margin: var(--inset);
+    aspect-ratio: 1;
+}
+
+.profile-title {
+    grid-area: 1 / 2;
+    container-type: inline-size;
+    position: relative;
+    margin-left: -2px;
+    padding: 14px;
+    background: var(--c-bg-main);
+    border: 2px solid var(--c-accent-dark);
+    border-left: 0;
+    border-radius: 0 var(--radius-xl) var(--radius-xl) 0;
+}
+
+/* 下線より上に入り込む円弧だけを隠す。 */
+.profile-title::before {
+    content: "";
+    position: absolute;
+    inset: 0 100% 0 -32px;
+    background: var(--c-bg-main);
 }
 
 .profile-icon-large,
 .profile-icon-fallback {
     position: absolute;
     inset: 0;
-    width: 256px;
-    height: 256px;
+    width: 100%;
+    height: 100%;
     border-radius: 50%;
+}
+
+.profile-details {
+    grid-area: 2 / 2;
+    min-height: 24px;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    min-width: 0;
+    gap: 4px;
+    padding: 6px 0 0 12px;
+}
+
+.profile-name {
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    font-size: 28px;
+    line-height: 1.4;
+    letter-spacing: 0.03em;
+}
+
+.profile-address:not([hidden]) {
+    display: flex;
+    align-items: center;
+    gap: 0.45em;
+    padding: 0;
+    min-height: 1.95em;
+    border: 0;
+    background: none;
+    color: inherit;
+    font: 16px/1.4 system-ui, sans-serif;
+}
+
+.profile-address span:last-child {
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+}
+
+.profile-at,
+.profile-address svg {
+    flex: none;
+    width: 1.2em;
+    text-align: center;
+}
+
+.profile-address svg {
+    color: #ffdf40;
+    filter: drop-shadow(0 1px 1px #324a68);
+}
+
+[data-theme="dark"] .profile-address svg {
+    filter: none;
+}
+
+button.profile-address {
+    cursor: copy;
 }
 
 .profile-icon-large {
@@ -1380,40 +1471,27 @@ body.is-resizing-composer {
     }
 
     .profile-heading {
+        --inset: 7px;
         flex: none;
-        display: flex;
-        align-items: flex-start;
-        justify-content: flex-start;
-        gap: 10px;
         width: 100%;
+        margin-top: 0;
+        grid-template-columns: clamp(94px, 36%, 110px) minmax(0, 1fr);
+    }
+
+    .profile-title {
+        padding: 8px;
     }
 
     .profile-name {
-        flex: 0 1 90px;
-        grid-area: auto;
-        margin: 0;
-        font-size: 24px;
-        height: 110px;
-        min-height: 110px;
-        max-height: 110px;
-        max-width: 90px;
-        overflow: hidden;
+        font-size: clamp(12px, 12cqi, 19px);
     }
 
-    .profile-icon-shell {
-        grid-area: auto;
-        width: 96px;
-        height: 96px;
-        flex: none;
-        margin-top: 0;
-        margin-left: auto;
-        transform: none;
+    .profile-details {
+        padding: 5px 0 0 8px;
     }
 
-    .profile-icon-large,
-    .profile-icon-fallback {
-        width: 96px;
-        height: 96px;
+    .profile-address:not([hidden]) {
+        font-size: 12px;
     }
 
     .profile-bio {
@@ -1439,7 +1517,7 @@ body.is-resizing-composer {
 @media (min-width: 480px) and (max-height: 480px) {
     .profile-page[aria-hidden="false"] {
         display: grid;
-        grid-template-columns: min(42%, 260px) minmax(0, 1fr);
+        grid-template-columns: clamp(210px, 42%, 260px) minmax(0, 1fr);
     }
 
     /* 投稿カードの上下端にプロフィール欄を揃える。 */
