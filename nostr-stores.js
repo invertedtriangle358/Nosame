@@ -352,6 +352,13 @@ export class StorageManager {
     }
 }
 
+function profileAddress(value) {
+    if (typeof value !== "string") return "";
+    const address = value.trim();
+    return address.length <= 254 && /^[a-z0-9._+-]+@[a-z0-9.-]+\.[a-z0-9-]+$/i.test(address)
+        ? address : "";
+}
+
 export class ProfileStore {
     constructor() {
         this.metadataByPubkey = new Map();
@@ -375,6 +382,8 @@ export class ProfileStore {
             created_at: event.created_at ?? 0,
             id: event.id,
             displayName: this._pickDisplayName(parsed, event.pubkey).slice(0, 128),
+            nip05: profileAddress(parsed.nip05),
+            lud16: profileAddress(parsed.lud16),
             about: parsed.about?.trim().slice(0, 2048) ?? "",
             picture: normalizeProfilePictureUrl(parsed.picture),
         };
@@ -393,6 +402,8 @@ export class ProfileStore {
         return this.metadataByPubkey.get(pubkey) ?? {
             pubkey,
             displayName: this._fallbackName(pubkey),
+            nip05: "",
+            lud16: "",
             about: "",
             picture: "",
         };

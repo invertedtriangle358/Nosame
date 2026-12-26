@@ -6,6 +6,18 @@ import { normalizeProfilePictureUrl, parseRelayUrl } from "./nostr-stores.js";
 
 const DEVELOPER_PUBKEY = NostrCodec.fromNpub("npub10hqkwugj7p027j250qr9gwcuqpkwxftj0rjjk8y6hlmryu8dwp8s2runf2");
 
+const profileNameSegmenter = typeof Intl.Segmenter === "function"
+    ? new Intl.Segmenter("ja", { granularity: "grapheme" })
+    : null;
+
+function shortProfileName(name) {
+    const text = name.replace(/[\r\n\u2028\u2029]+/gu, " ");
+    const characters = profileNameSegmenter
+        ? Array.from(profileNameSegmenter.segment(text), ({ segment }) => segment)
+        : Array.from(text);
+    return characters.slice(0, 12).join("");
+}
+
 const NOTE_ACTION_LABELS = {
     reaction: { label: "リアクション", completed: "リアクション済み" },
     reply: { label: "返答" },
@@ -622,6 +634,10 @@ export class UIManager {
             },
             profile: {
                 name: $("profileName"),
+                nip05: $("profileNip05"),
+                identifier: $("profileIdentifier"),
+                lightning: $("profileLightning"),
+                lud16: $("profileLud16"),
                 bio: $("profileBio"),
                 icon: $("profileIcon"),
                 iconFallback: $("profileIconFallback"),
@@ -685,6 +701,17 @@ export class UIManager {
 
         this.dom.profile.iconFallback?.addEventListener("click", async () => {
             if (this.profilePubkey) await this._copyNpub(this.profilePubkey);
+        });
+
+        this.dom.profile.lightning?.addEventListener("click", async () => {
+            const address = this.dom.profile.lud16.textContent;
+            if (!address) return;
+            try {
+                await navigator.clipboard.writeText(address);
+                alert(UI_STRINGS.COPY_LIGHTNING_SUCCESS);
+            } catch {
+                alert(UI_STRINGS.COPY_LIGHTNING_FAILED);
+            }
         });
 
         this.settingsHandler.setupListeners();
@@ -1638,8 +1665,14 @@ export class UIManager {
 
     _renderProfileDetails(pubkey) {
         const profile = this.profiles.getProfile(pubkey);
-        this.dom.profile.name.textContent = (profile.displayName || "").slice(0, 8);
-        this.dom.profile.bio.textContent = profile.about || "";
+        const fields = this.dom.profile;
+        fields.name.textContent = shortProfileName(profile.displayName || "");
+        fields.name.title = profile.displayName || "";
+        fields.identifier.textContent = profile.nip05 || "";
+        fields.nip05.hidden = !profile.nip05;
+        fields.lud16.textContent = profile.lud16 || "";
+        fields.lightning.hidden = !profile.lud16;
+        fields.bio.textContent = profile.about || "";
         this.refreshProfilePicture();
     }
 

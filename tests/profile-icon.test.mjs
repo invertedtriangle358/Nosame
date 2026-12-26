@@ -4,6 +4,7 @@ import { test } from "node:test";
 import { NostrCodec } from "../nostr-codec.js";
 import { KASUMI_COLORS } from "../kasumi-colors.js";
 import { profileIconSvg } from "../profile-icon.js";
+import { ProfileStore } from "../nostr-stores.js";
 import { UIManager } from "../ui.js";
 
 const keyFor = (n) => createHash("sha256").update(String(n)).digest("hex");
@@ -143,4 +144,57 @@ test("only the developer key uses the local 256px favicon as the profile fallbac
     ui.refreshProfilePicture();
     assert.equal(iconFallback.innerHTML, profileIconSvg(ui.profilePubkey));
     assert.equal(iconFallback.ariaLabel, "公開鍵をコピー");
+});
+
+test("profile details clear missing or malformed addresses on refresh", () => {
+    const profiles = new ProfileStore();
+    const ui = new UIManager({}, {}, profiles);
+    const fields = { name: {}, bio: {}, nip05: {}, identifier: {}, lightning: {}, lud16: {} };
+    ui.dom.profile = fields;
+    const pubkey = keyFor(1);
+    const name = "雨上がりの散歩道と猫";
+    profiles.upsertMetadata({ pubkey, kind: 0, created_at: 1, content: JSON.stringify({
+        name, nip05: " ame@example.com ", lud16: "rain@wallet.example",
+    }) });
+    ui._renderProfileDetails(pubkey);
+    assert.equal(fields.name.textContent, name);
+    assert.equal(fields.name.title, name);
+    assert.equal(fields.identifier.textContent, "ame@example.com");
+    assert.equal(fields.lud16.textContent, "rain@wallet.example");
+    assert.equal(fields.nip05.hidden, false);
+    assert.equal(fields.lightning.hidden, false);
+
+    const other = keyFor(2);
+    const invalid = [undefined, ["ame@example.com"], "a@example.com\nother", "x".repeat(256) + "@example.com"];
+    for (const [index, address] of invalid.entries()) {
+        profiles.upsertMetadata({ pubkey: other, kind: 0, created_at: index + 1,
+            content: JSON.stringify({ name: "雪", nip05: address, lud16: address }) });
+        ui._renderProfileDetails(other);
+        assert.equal(fields.name.textContent, "雪");
+        assert.equal(fields.identifier.textContent, "");
+        assert.equal(fields.lud16.textContent, "");
+        assert.equal(fields.nip05.hidden, true);
+        assert.equal(fields.lightning.hidden, true);
+    }
+});
+
+test("profile names show up to twelve graphemes without splitting emoji or combining marks", () => {
+    const profile = {};
+    const ui = new UIManager({}, {}, { getProfile: () => profile });
+    ui.dom.profile = { name: {}, bio: {}, nip05: {}, identifier: {}, lightning: {}, lud16: {} };
+    for (const [name, expected] of [
+        ["雪猫", "雪猫"],
+        ["しおん・ドーシー", "しおん・ドーシー"],
+        ["12345678901👩‍💻続き", "12345678901👩‍💻"],
+        ["12345678901へ\u309a続き", "12345678901へ\u309a"],
+        ["雨\r\n晴\u2028雪", "雨 晴 雪"],
+        ["雨上がりの散歩道と黒い猫", "雨上がりの散歩道と黒い猫"],
+        ["雨上がりの散歩道と黒い猫たち", "雨上がりの散歩道と黒い猫"],
+        ["W".repeat(128), "W".repeat(12)],
+    ]) {
+        profile.displayName = name;
+        ui._renderProfileDetails(keyFor(1));
+        assert.equal(ui.dom.profile.name.textContent, expected);
+        assert.equal(ui.dom.profile.name.title, name);
+    }
 });
