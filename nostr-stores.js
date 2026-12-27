@@ -355,7 +355,22 @@ export class StorageManager {
 
 }
 
-function profileAddress(value) {
+function nip05Display(value) {
+    if (typeof value !== "string") return "";
+    const address = value.trim();
+    if (address.length > 254) return "";
+    // Some clients publish the root identifier without the "_@" prefix.
+    const parts = address.split("@");
+    const domain = parts.pop();
+    const name = parts.length ? parts[0] : "_";
+    if (parts.length > 1 || !/^[a-z0-9._-]+$/i.test(name)) return "";
+    const labels = domain.split(".");
+    if (domain.length > 253 || labels.length < 2 ||
+        !labels.every((label) => /^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/i.test(label))) return "";
+    return name === "_" ? domain : address;
+}
+
+function lightningAddress(value) {
     if (typeof value !== "string") return "";
     const address = value.trim();
     return address.length <= 254 && /^[a-z0-9._+-]+@[a-z0-9.-]+\.[a-z0-9-]+$/i.test(address)
@@ -385,8 +400,8 @@ export class ProfileStore {
             created_at: event.created_at ?? 0,
             id: event.id,
             displayName: this._pickDisplayName(parsed, event.pubkey).slice(0, 128),
-            nip05: profileAddress(parsed.nip05),
-            lud16: profileAddress(parsed.lud16),
+            nip05: nip05Display(parsed.nip05),
+            lud16: lightningAddress(parsed.lud16),
             about: parsed.about?.trim().slice(0, 2048) ?? "",
             picture: normalizeProfilePictureUrl(parsed.picture),
         };

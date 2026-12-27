@@ -149,7 +149,7 @@ test("only the developer key uses the local 256px favicon as the profile fallbac
 test("profile details clear missing or malformed addresses on refresh", () => {
     const profiles = new ProfileStore();
     const ui = new UIManager({}, {}, profiles);
-    const fields = { name: {}, bio: {}, nip05: {}, identifier: {}, lightning: {}, lud16: {} };
+    const fields = { name: {}, bio: {}, nip05: {}, identifier: {}, lightning: {}, wallet: { removeAttribute(key) { delete this[key]; } }, lud16: {} };
     ui.dom.profile = fields;
     const pubkey = keyFor(1);
     const name = "雨上がりの散歩道と猫";
@@ -163,6 +163,7 @@ test("profile details clear missing or malformed addresses on refresh", () => {
     assert.equal(fields.lud16.textContent, "rain@wallet.example");
     assert.equal(fields.nip05.hidden, false);
     assert.equal(fields.lightning.hidden, false);
+    assert.equal(fields.wallet.href, "lightning:rain@wallet.example");
 
     const other = keyFor(2);
     const invalid = [undefined, ["ame@example.com"], "a@example.com\nother", "x".repeat(256) + "@example.com"];
@@ -175,13 +176,14 @@ test("profile details clear missing or malformed addresses on refresh", () => {
         assert.equal(fields.lud16.textContent, "");
         assert.equal(fields.nip05.hidden, true);
         assert.equal(fields.lightning.hidden, true);
+        assert.equal(fields.wallet.href, undefined);
     }
 });
 
 test("profile names show up to twelve graphemes without splitting emoji or combining marks", () => {
     const profile = {};
     const ui = new UIManager({}, {}, { getProfile: () => profile });
-    ui.dom.profile = { name: {}, bio: {}, nip05: {}, identifier: {}, lightning: {}, lud16: {} };
+    ui.dom.profile = { name: {}, bio: {}, nip05: {}, identifier: {}, lightning: {}, wallet: { removeAttribute(key) { delete this[key]; } }, lud16: {} };
     for (const [name, expected] of [
         ["雪猫", "雪猫"],
         ["しおん・ドーシー", "しおん・ドーシー"],
@@ -196,5 +198,20 @@ test("profile names show up to twelve graphemes without splitting emoji or combi
         ui._renderProfileDetails(keyFor(1));
         assert.equal(ui.dom.profile.name.textContent, expected);
         assert.equal(ui.dom.profile.name.title, name);
+    }
+});
+
+test("NIP-05 root identifiers display as domains without relaxing Lightning address checks", () => {
+    const store = new ProfileStore();
+    const domain = "invertedtriangle358.github.io";
+    for (const [index, [value, expected]] of [
+        [domain, domain], [" _@" + domain + " ", domain], ["ame@example.org", "ame@example.org"],
+        ["https://example.org", ""], ["@example.org", ""], ["a@@example.org", ""],
+        ["example..org", ""], ["-bad.example", ""], ["localhost", ""],
+    ].entries()) {
+        const profile = store.upsertMetadata({ pubkey: keyFor(1), kind: 0, created_at: index,
+            content: JSON.stringify({ nip05: value, lud16: domain }) });
+        assert.equal(profile.nip05, expected);
+        assert.equal(profile.lud16, "");
     }
 });

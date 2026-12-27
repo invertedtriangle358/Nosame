@@ -1284,10 +1284,11 @@ body.is-resizing-composer {
 
 .profile-details {
     grid-area: 2 / 2;
-    min-height: 24px;
-    display: flex;
-    flex-direction: column;
-    justify-content: center;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: repeat(2, 2em);
+    align-content: center;
+    font-size: 16px;
     min-width: 0;
     gap: 4px;
     padding: 6px 0 0 12px;
@@ -1311,7 +1312,7 @@ body.is-resizing-composer {
     border: 0;
     background: none;
     color: inherit;
-    font: 16px/1.4 system-ui, sans-serif;
+    font: 1em/1.4 system-ui, sans-serif;
 }
 
 .profile-address span:last-child {
@@ -1320,7 +1321,7 @@ body.is-resizing-composer {
     text-overflow: ellipsis;
 }
 
-.profile-at,
+.profile-check,
 .profile-address svg {
     flex: none;
     width: 1.2em;
@@ -1336,7 +1337,45 @@ body.is-resizing-composer {
     filter: none;
 }
 
-button.profile-address {
+#profileNip05 {
+    grid-row: 1;
+}
+
+.profile-check {
+    color: #008663;
+    font-weight: 800;
+}
+
+[data-theme="dark"] .profile-check {
+    color: #42ddb1;
+}
+
+#profileLightning:not([hidden]) {
+    grid-row: 2;
+    display: flex;
+    align-items: center;
+    gap: 4px;
+}
+
+#profileWallet {
+    min-width: 0;
+    text-decoration: none;
+}
+
+#profileWallet:hover {
+    text-decoration: underline;
+}
+
+#copyLightning {
+    display: grid;
+    place-items: center;
+    flex: none;
+    width: 30px;
+    height: 100%;
+    padding: 0;
+    border: 0;
+    background: none;
+    color: inherit;
     cursor: copy;
 }
 
@@ -1447,9 +1486,6 @@ button.profile-address {
 
     .profile-details {
         padding: 5px 0 0 8px;
-    }
-
-    .profile-address:not([hidden]) {
         font-size: 12px;
     }
 
