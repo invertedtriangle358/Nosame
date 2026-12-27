@@ -1177,12 +1177,23 @@ body.is-resizing-composer {
     color: #665d52;
 }
 
+/* 横並びのプロフィールでは、見出し・タイムライン・投稿欄の上下余白を共有する。 */
+@media (width > 920px) and (height > 480px) {
+    main:has(> #profilePage[aria-hidden="false"]) {
+        padding-block: 24px;
+    }
+
+    main:has(> #profilePage[aria-hidden="false"]) > .sidebar {
+        margin-block: 0;
+    }
+}
+
 .profile-page {
     display: none;
     grid-area: feed;
     min-height: 0;
     min-width: 0;
-    padding: 20px 18px 24px;
+    padding-inline: 18px;
     gap: 20px;
     overflow: hidden;
 }
@@ -1201,7 +1212,6 @@ body.is-resizing-composer {
         "heading"
         "bio";
     gap: 12px;
-    margin-top: -20px;
     align-content: start;
     align-items: start;
     overflow-y: auto;
@@ -1216,7 +1226,6 @@ body.is-resizing-composer {
     grid-template-columns: calc(256px + 2 * var(--inset)) minmax(0, 1fr);
     grid-template-rows: auto 1fr;
     min-width: 0;
-    margin-top: 30px;
     color: #182e46;
 }
 
@@ -1287,11 +1296,11 @@ body.is-resizing-composer {
     display: grid;
     grid-template-columns: minmax(0, 1fr);
     grid-template-rows: repeat(2, 2em);
-    align-content: center;
+    align-content: start;
     font-size: 16px;
     min-width: 0;
     gap: 4px;
-    padding: 6px 0 0 12px;
+    padding: 12px 0 0 12px;
 }
 
 .profile-name {
@@ -1416,12 +1425,11 @@ body.is-resizing-composer {
     gap: 12px;
     min-width: 0;
     min-height: 0;
-    padding: 4px 0 28px 7px;
+    padding: 0 0 28px;
     border-top: none;
     align-content: flex-start;
     overflow-x: auto;
     overflow-y: hidden;
-    padding-left: 0;
 }
 
 @media (max-width: 768px) {
@@ -1446,7 +1454,6 @@ body.is-resizing-composer {
         flex-direction: column;
         align-items: flex-start;
         gap: 8px;
-        margin-top: 0;
         min-height: 110px;
         width: 100%;
     }
@@ -1455,7 +1462,6 @@ body.is-resizing-composer {
         --inset: 7px;
         flex: none;
         width: 100%;
-        margin-top: 0;
         grid-template-columns: clamp(94px, 36%, 110px) minmax(0, 1fr);
     }
 
@@ -1468,6 +1474,7 @@ body.is-resizing-composer {
     }
 
     .profile-details {
+        align-content: center;
         padding: 5px 0 0 8px;
         font-size: 12px;
     }
