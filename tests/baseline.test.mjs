@@ -499,14 +499,18 @@ test("composer side defaults to right, switches immediately and restores from st
     settings.syncComposerSide();
     settings.setupListeners();
     assert.equal(dom.main.dataset.composerSide, "right");
-    assert.equal(composerSide.value, "right");
+    assert.equal(composerSide.checked, false);
 
-    composerSide.value = "left";
+    composerSide.checked = true;
     listeners.get("change")({ target: composerSide });
     assert.equal(dom.main.dataset.composerSide, "left");
     assert.equal(new StorageManager(adapter).getComposerSide(), "left");
 
-    composerSide.value = "right";
+    composerSide.checked = false;
+    settings.syncComposerSide();
+    assert.equal(composerSide.checked, true);
+
+    composerSide.checked = false;
     listeners.get("change")({ target: composerSide });
     assert.equal(dom.main.dataset.composerSide, "right");
     assert.equal(new StorageManager(adapter).getComposerSide(), "right");
