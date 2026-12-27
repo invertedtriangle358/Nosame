@@ -865,7 +865,6 @@ body.is-resizing-composer {
     justify-content: center;
 }
 
-.settings-select,
 .settings-toggle {
     display: flex;
     align-items: center;
@@ -879,19 +878,10 @@ body.is-resizing-composer {
         padding-inline: 10px;
     }
 
-    .settings-select,
     .settings-toggle {
         gap: 8px;
         font-size: 0.9375rem;
     }
-}
-
-.settings-select select {
-    min-width: 64px;
-    padding: 4px 8px;
-    border: 1px solid var(--c-border);
-    border-radius: var(--radius-m);
-    font: inherit;
 }
 
 .settings-toggle {

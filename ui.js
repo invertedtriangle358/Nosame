@@ -73,7 +73,7 @@ export class SettingsUIHandler {
         });
 
         this.dom.inputs.composerSide?.addEventListener("change", (event) => {
-            this.storage.saveComposerSide(event.target.value);
+            this.storage.saveComposerSide(event.target.checked ? "left" : "right");
             this.syncComposerSide();
         });
 
@@ -175,7 +175,7 @@ export class SettingsUIHandler {
     syncComposerSide() {
         const side = this.storage.getComposerSide();
         if (this.dom.main) this.dom.main.dataset.composerSide = side;
-        if (this.dom.inputs.composerSide) this.dom.inputs.composerSide.value = side;
+        if (this.dom.inputs.composerSide) this.dom.inputs.composerSide.checked = side === "left";
     }
     
     updateRelayList({ resetDraft = false } = {}) {
