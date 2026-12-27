@@ -610,8 +610,6 @@ export class UIManager {
                 saveNg: $("btnSaveNgWords"),
                 addBlockedPubkey: $("btnAddBlockedPubkey"),
                 saveBlockedPubkeys: $("btnSaveBlockedPubkeys"),
-                scrollLeft: $("scrollLeft"),
-                scrollRight: $("scrollRight"),
             },
             inputs: {
                 compose: $("compose"),
@@ -715,16 +713,10 @@ export class UIManager {
 
         this.settingsHandler.setupListeners();
         this._setupComposerResize();
-        this._observeTimelineResize(this.dom.timeline);
-        this._observeTimelineResize(this.dom.profileTimeline);
-
-        btn.scrollLeft?.addEventListener("click", () => {
-            this._getActiveTimeline()?.scrollBy({ left: -300, behavior: "smooth" });
-        });
-
-        btn.scrollRight?.addEventListener("click", () => {
-            this._getActiveTimeline()?.scrollBy({ left: 300, behavior: "smooth" });
-        });
+        for (const view of [this.dom.timeline, this.dom.profileTimeline]) {
+            this._observeTimelineResize(view);
+            view?.addEventListener("wheel", (event) => this._scrollTimeline(view, event), { passive: false });
+        }
 
         this.dom.inputs.compose?.addEventListener("input", (e) => {
         const len = this._getVisibleContentLength(e.target.value);
@@ -763,7 +755,13 @@ export class UIManager {
 
         document.addEventListener("keydown", (e) => {
             const panel = this.dom.panels.settings;
-            if (panel.inert) return;
+            if (panel.inert) {
+                if (e.key === "ArrowLeft" || e.key === "ArrowRight") {
+                    const view = this._getActiveTimeline();
+                    if (e.target === document.body || view.contains(e.target)) this._scrollTimeline(view, e);
+                }
+                return;
+            }
             if (e.key === "Escape") this.toggleSettingsPanel(false);
             if (e.key === "Tab") {
                 const controls = [...panel.querySelectorAll("button:enabled, input:enabled, select:enabled")]
@@ -842,6 +840,34 @@ export class UIManager {
             if (width && height) this._restoreCardScroll(view, position);
             else position = { atRight: true };
         }).observe(view);
+    }
+
+    _scrollTimeline(view, event) {
+        if (event.defaultPrevented || event.isComposing || event.ctrlKey || event.metaKey ||
+            event.altKey || event.shiftKey || event.target.isContentEditable) return;
+
+        let distance;
+        if (event.type === "wheel") {
+            // 横ジェスチャーはブラウザに任せ、縦ホイールの下方向で左（過去）へ進む。
+            if (event.deltaX || !event.deltaY) return;
+            const unit = event.deltaMode === 1 ? 24 : event.deltaMode === 2 ? view.clientWidth : 1;
+            distance = -event.deltaY * unit;
+        } else {
+            const step = Math.min(300, view.clientWidth * 0.8);
+            distance = event.key === "ArrowLeft" ? -step : step;
+        }
+
+        // カード内の長文・引用を読み切ってからタイムラインを移動する。
+        const reading = event.target.closest(".note-reading") ?? event.target.closest(".content");
+        for (const area of [reading, view]) {
+            if (!area || area.scrollWidth <= area.clientWidth) continue;
+            const before = area.scrollLeft;
+            area.scrollLeft += distance;
+            if (area.scrollLeft !== before) {
+                event.preventDefault();
+                break;
+            }
+        }
     }
 
     _getActiveTimeline() {

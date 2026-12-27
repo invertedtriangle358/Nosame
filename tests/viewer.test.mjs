@@ -949,3 +949,43 @@ test("reaction controls wait for the original and reflect completion across home
         assert.equal(button.dataset.complete, "");
     }
 });
+
+test("vertical wheel and arrows scroll long notes before moving the timeline", () => {
+    const ui = new UIManager({}, {}, {});
+    const view = { clientWidth: 500, scrollWidth: 2000, scrollLeft: 1500 };
+    const content = {
+        clientWidth: 200, scrollWidth: 300, left: 0,
+        get scrollLeft() { return this.left; },
+        set scrollLeft(x) { this.left = Math.max(-100, Math.min(0, x)); },
+        closest(selector) { return selector === ".content" ? this : null; },
+    };
+    const scroll = (options) => {
+        const event = {
+            type: "wheel", deltaY: 100, deltaMode: 0, target: content,
+            preventDefault() { this.defaultPrevented = true; },
+            ...options,
+        };
+        ui._scrollTimeline(view, event);
+        return Boolean(event.defaultPrevented);
+    };
+    for (const ignored of [{ deltaX: 30 }, { ctrlKey: true }, { shiftKey: true }, { isComposing: true }]) {
+        assert.equal(scroll(ignored), false);
+    }
+    assert.equal(content.scrollLeft, 0);
+    assert.equal(scroll({}), true);
+    assert.equal(content.scrollLeft, -100);
+    assert.equal(view.scrollLeft, 1500);
+    assert.equal(scroll({ deltaMode: 1, deltaY: 3 }), true);
+    assert.equal(view.scrollLeft, 1428);
+    assert.equal(scroll({ deltaMode: 2, deltaY: 1 }), true);
+    assert.equal(view.scrollLeft, 928);
+    content.scrollWidth = content.clientWidth;
+    assert.equal(scroll({ deltaY: -100 }), true);
+    assert.equal(view.scrollLeft, 1028);
+    assert.equal(scroll({ type: "keydown", key: "ArrowLeft" }), true);
+    assert.equal(view.scrollLeft, 728);
+    assert.equal(scroll({ type: "keydown", key: "ArrowRight" }), true);
+    assert.equal(view.scrollLeft, 1028);
+    view.scrollWidth = view.clientWidth;
+    assert.equal(scroll({}), false);
+});

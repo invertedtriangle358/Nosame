@@ -54,14 +54,6 @@
       <path d="M18 6 6 18" />
       <path d="m6 6 12 12" />
     </symbol>
-    <symbol id="control-arrow-left" viewBox="0 0 24 24">
-      <path d="m12 19-7-7 7-7" />
-      <path d="M19 12H5" />
-    </symbol>
-    <symbol id="control-arrow-right" viewBox="0 0 24 24">
-      <path d="M5 12h14" />
-      <path d="m12 5 7 7-7 7" />
-    </symbol>
   </svg>
 
   <div id="menuBackdrop" class="menu-backdrop" aria-hidden="true"></div>
@@ -249,21 +241,8 @@
       </div>
     </aside>
 
-    <footer class="timeline-controls">
-      <button id="scrollLeft" type="button" aria-label="左へスクロール">
-        <svg class="control-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
-          <use href="#control-arrow-left" />
-        </svg>
-      </button>
-      <button id="scrollRight" type="button" aria-label="右へスクロール">
-        <svg class="control-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
-          <use href="#control-arrow-right" />
-        </svg>
-      </button>
-    </footer>
-
     <section class="timeline-wrap">
-      <div id="timeline" class="vertical-timeline empty" aria-live="polite"></div>
+      <div id="timeline" class="vertical-timeline empty" tabindex="0" role="region" aria-label="タイムライン" aria-live="polite"></div>
       <div id="timelineLoader" class="timeline-loader" role="status" hidden>
         <svg class="timeline-loader-rain" viewBox="0 0 64 64" fill="none"
              stroke="currentColor" stroke-width="3.2" stroke-linecap="round"
@@ -317,6 +296,7 @@
   </div>
   <div id="profileTimeline"
        class="vertical-timeline profile-timeline"
+       tabindex="0" role="region" aria-label="プロフィールの投稿"
        aria-live="polite"></div>
 </section>
   </main>
