@@ -10,7 +10,10 @@
     "node": ">=22"
   },
   "dependencies": {
-    "nostr-tools": "2.26.1"
+    "nostr-tools": "2.26.1",
+    "nostr-zap": "1.3.2",
+    "nostr-zap-view": "1.4.6",
+    "qrcode-generator": "2.0.4"
   },
   "devDependencies": {
     "@fontsource/sawarabi-mincho": "5.3.1",

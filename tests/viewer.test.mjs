@@ -69,9 +69,9 @@ function settings(t, client, storage) {
     t.after(() => Object.assign(globalThis, original));
     const dom = {
         inputs: { publicKey: new EventTarget(), follow: new EventTarget(), umbrella: new EventTarget() },
-        buttons: { removePublicKey: new EventTarget() },
+        buttons: { savePublicKey: new EventTarget(), removePublicKey: new EventTarget() },
         lists: { localFilters: {} },
-        status: { publicKey: {}, follow: {}, mute: {} },
+        status: { follow: {}, mute: {} },
     };
     const handler = new SettingsUIHandler(dom, storage, client, {});
     client.onListStatus = () => handler.syncViewer();
@@ -213,6 +213,28 @@ test("optional npub/hex registration and removal preserve migrated local setting
     assert.deepEqual(storage.getRelays(), [{ url: "wss://example.invalid", read: true, write: true }]);
     assert.deepEqual(storage.getUserNgWords(), ["禁句"]);
     assert.deepEqual(storage.getBlockedPubkeys(), [bob]);
+});
+
+test("public key save confirms only a successful manual write", (t) => {
+    const { storage, client } = setup(t);
+    const { handler, dom, alerts } = settings(t, client, storage);
+    handler.setupListeners();
+    const save = (key) => {
+        dom.inputs.publicKey.value = key;
+        dom.buttons.savePublicKey.dispatchEvent(new Event("click"));
+    };
+
+    save("invalid");
+    assert.deepEqual(alerts.splice(0), [UI_STRINGS.INVALID_PUBKEY]);
+    save(owner);
+    assert.deepEqual(alerts.splice(0), ["公開鍵を保存しました"]);
+    assert.equal(dom.inputs.publicKey.value, NostrCodec.toNpub(owner));
+
+    t.mock.method(storage, "saveViewerSettings", () => { throw Error("storage full"); });
+    save(alice);
+    assert.deepEqual(alerts, [UI_STRINGS.SETTINGS_SAVE_FAILED]);
+    assert.equal(dom.inputs.publicKey.value, NostrCodec.toNpub(owner));
+    assert.equal(storage.getViewerSettings().pubkey, owner);
 });
 
 test("the follow switch defaults to global, persists both modes and resets on key removal", (t) => {

@@ -1,0 +1,111 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' https: data:; connect-src https: wss:; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta name="theme-color" content="#5d98ba">
+<meta name="referrer" content="no-referrer">
+<title>野雨について｜Nosame</title>
+<link rel="icon" href="icons/favicon.svg">
+<link rel="stylesheet" href="about.css">
+<script type="module" src="about.js"></script>
+</head>
+<body>
+<svg class="icon-library" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
+  <symbol id="out" viewBox="0 0 24 24"><path d="M5 19 19 5M6 5h13v13"/></symbol>
+  <symbol id="close" viewBox="0 0 24 24"><path d="m5 5 14 14M5 19 19 5"/></symbol>
+</svg>
+<header>
+  <a class="brand" href="./" target="_blank" rel="noopener" aria-label="野雨を開く" title="野雨を開く"><ruby>野雨<rt>-Nosame-</rt></ruby></a>
+  <button id="theme" aria-label="暗色に切り替え"><svg viewBox="0 0 24 24" class="moon"><path d="M20.8 14A9 9 0 0 1 10 3.2 9 9 0 1 0 20.8 14Z"/></svg><svg viewBox="0 0 24 24" class="sun"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5"/></svg></button>
+</header>
+<main>
+  <div class="reading">
+    <section id="about" aria-labelledby="about-title">
+      <div class="vertical intro">
+        <h1 id="about-title"><strong>野雨</strong>について</h1>
+        <div class="copy">
+          <p>野雨(のさめ)は、ブラウザで使える<br>縦書きのNostrクライアントです。</p>
+          <p>一つの投稿は、百八文字まで。<br>右から左へ、短い言葉をたどります。</p>
+          <p>投稿には、NIP-07対応のブラウザ<br>または拡張機能が必要です。</p>
+          <a class="more" href="https://welcome.nostr-jp.org/" target="_blank" rel="noopener">Nostrについて<svg><use href="#out"/></svg></a>
+        </div>
+      </div>
+    </section>
+    <section id="features" aria-labelledby="features-title">
+      <div class="vertical features">
+        <h2 id="features-title">機能と制限</h2>
+        <div class="copy">
+          <p>投稿本文は百八文字まで。これを超える投稿は<br>タイムラインに表示されません。</p>
+          <p>「禁句」と「遮断」はブラウザ内に保存されます。<br>「傘を差す」をオンにすると、公開ミュートリスト<br>(NIP-51)も併用できます。</p>
+          <p>「閲覧注意を非表示」で、NIP-36の警告や<br>NSFWの印がある投稿を一括で隠せます。<br>一件ずつ警告を解除する機能はありません。</p>
+          <p>プロフィールやフォローリストは編集できません。<br>ほかのクライアントとの併用をおすすめします。</p>
+        </div>
+      </div>
+    </section>
+  </div>
+  <div class="details">
+    <section id="credits" aria-labelledby="credits-title">
+      <div class="vertical credits">
+        <h2 id="credits-title">クレジット</h2>
+        <div class="resources">
+          <a href="https://github.com/lucide-icons/lucide" target="_blank" rel="noopener"><span>Lucide</span><small>アイコン</small><svg><use href="#out"/></svg></a>
+          <a href="https://github.com/google/fonts/tree/main/ofl/sawarabimincho" target="_blank" rel="noopener"><span>さわらび明朝</span><small>書体</small><svg><use href="#out"/></svg></a>
+          <a href="https://github.com/nbd-wtf/nostr-tools" target="_blank" rel="noopener"><span>nostr-tools</span><small>ライブラリ</small><svg><use href="#out"/></svg></a>
+        </div>
+        <div class="copy">
+          <p>野雨は開発中です。<br>不具合の報告や機能のご要望は、<br>GitHubでお寄せください。</p>
+          <a class="more" href="https://github.com/invertedtriangle358/Nosame/issues" target="_blank" rel="noopener">GitHub Issues<svg><use href="#out"/></svg></a>
+        </div>
+      </div>
+    </section>
+    <section id="support" aria-labelledby="author-title support-title">
+      <div class="support">
+        <div class="author">
+          <a href="./#profile/npub10hqkwugj7p027j250qr9gwcuqpkwxftj0rjjk8y6hlmryu8dwp8s2runf2" target="_blank" rel="noopener">
+            <img src="icons/favicon.svg" width="48" height="48" alt="">
+            <h2 id="author-title">作者</h2>
+            <span>逆砂 参角</span>
+            <svg aria-hidden="true"><use href="#out"/></svg>
+          </a>
+        </div>
+        <div class="donate">
+          <h2 id="support-title">支援</h2>
+          <p>Zap または<br>Stellar Lumens で<br>開発を応援できます。</p>
+          <div class="gifts">
+            <button id="zap" data-npub="npub10hqkwugj7p027j250qr9gwcuqpkwxftj0rjjk8y6hlmryu8dwp8s2runf2" data-relays="wss://relay-jp.nostr.wirednet.jp,wss://yabu.me,wss://relay.damus.io,wss://nos.lol"><svg viewBox="0 0 24 24"><path d="M14 2 4 14h7l-1 8L20 9h-7z"/></svg>Zap</button>
+            <button id="history" aria-label="Zap履歴" data-title="逆砂 参角" data-nzv-id="npub10hqkwugj7p027j250qr9gwcuqpkwxftj0rjjk8y6hlmryu8dwp8s2runf2" data-relay-urls="wss://relay-jp.nostr.wirednet.jp,wss://yabu.me,wss://relay.damus.io,wss://nos.lol"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12a9 9 0 1 0 3-6.7L3 8M3 3v5h5M12 7v5l3 2"/></svg>履歴</button>
+            <button id="stellar"><svg viewBox="0 0 24 24"><path d="M4 12a8 8 0 0 1 15-4M20 12a8 8 0 0 1-15 4M2 13 22 3M2 21 22 11"/></svg>Stellar Lumens</button>
+          </div>
+        </div>
+      </div>
+    </section>
+  </div>
+</main>
+<dialog id="xlm" aria-label="Stellar Lumensで支援">
+  <button id="dismiss" aria-label="閉じる"><svg><use href="#close"/></svg></button>
+  <h2>Stellar Lumens</h2>
+<div class="xlm-box" data-destination="GARNSNBFH3YJSYT2D3NKF2YIHW2UH4KYRUEUQYDOO4XBJOKYNFOF6LOI" data-memo="">
+  <label>
+    支援額（XLM）
+    <span class="xlm-amount-wrap">
+      <input class="xlm-amount" inputmode="decimal" value="1">
+      <span class="xlm-ticker" aria-hidden="true">
+        <img src="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAADAAAAAwCAMAAABg3Am1AAAAyVBMVEUAAAD///////////////////////////////////////////////////////////////8AAAD8/Pz+/v4EBATt7e0SEhL6+vrBwcFBQUGIiIgGBgb09PRGRkYODg4tLS3R0dG8vLyBgYEmJiYfHx/29va1tbWQkJB7e3t0dHRhYWE7OzsLCwvv7+/p6enh4eHZ2dm5ubmysrKampp8fHxubm41NTXc3NyXl5eLi4tMTEwUFBT4+Pjl5eXT09PLy8urq6unp6dVVVUFYhIOAAAAEHRSTlMAgO8gYN8Qz7+QUK+fj7CgbXF/NAAAAlJJREFUSMedlel62jAQRcHYxixp70gKhtjsSxrCmoSkbbq//0NVthVLqg2hnF8J37maGWxGlQK+e9XyHABecOXWKu/gVwNY1GXmlO6gSPtoROrlVEv1Wh1H8UqKuA5O4DQL7eAdqgX/vxJNnIFrzOucE3D05B4MOEf48vD5cbyVf9sPsXQAhsWUFL0dmDqEhXqMmqWPViSIBrPZgCTDbVZzItKm/DTQ1n6IJUXUH7H0n/GQlutEv5En6G+qZvr3goYxV61zxJwluuQL8hIuNF8FTbK2VUTpE3CWl6jrARbJSeyoLgnMjhgo6oGV6Qwb9blvdMRuBCH8R39K9et7kT/uBnIG4o7Z+iee6SRWymlUgtz/TnTNynXRGamjPhivxW8apDpTzWR6L3mOs3w0r4KcAw1T/VYkp2t9FlGXQ+EYgT/UR1HvdBHRWFtGYCkDUhf0ZOkMK1oYAQcKvqTXgXTumK0Dgn4aAU/pbE6SEh1rog2QD91CxiNFRIeiDv6LBHKCtwcXS+cQ2rpiKvo60Hh7NeaFZhRsRLRjxibwVSAu1RFCRENoapX83WBc64b/HNE8tPZAVenrvtYNX9AitHeT72Q/NopSnSEGVzXxsoroltsdqRIxUWcsFf7jWS4BJHzbT+UhD9wo2Za6KhFTogN83yHJ6zRZM4KmMSsUyEqEUld9dIeUIfpbsNJ9bF8lHHwnV+V+A1uHd/kyrrjnBJoXXCiXX1mS5ulL0S25dr3jfl3Pe05bjtmOXeRjqe5roxhx67YeKP1kphF4ycleq+EW7b/P+YFS2TGJfwAAAABJRU5ErkJggg==" alt="" width="24" height="24"> XLM
+      </span>
+    </span>
+  </label>
+  <button class="xlm-wallet" type="button">Stellarウォレットを開く</button>
+  <button class="xlm-btn" type="button">送金用QRコードを表示</button>
+  <p class="xlm-summary" role="status" hidden></p>
+  <canvas class="xlm-qr" role="img" aria-label="Stellar送金用QRコード" hidden></canvas>
+  <div class="xlm-msg" role="alert"></div>
+  <p class="xlm-brand-notice">
+    “Stellar” is a trademark of the Stellar Development Foundation. All rights reserved.<br>
+    This is independent software, not affiliated with, sponsored or endorsed by the Stellar Development Foundation.
+  </p>
+</div>
+</dialog>
+</body>
+</html>

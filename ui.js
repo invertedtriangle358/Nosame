@@ -39,7 +39,10 @@ export class SettingsUIHandler {
         const btn = this.dom.buttons;
 
         const inputs = this.dom.inputs;
-        btn.savePublicKey?.addEventListener("click", () => this._registerPublicKey(inputs.publicKey.value));
+        const savePublicKey = () => {
+            if (this._registerPublicKey(inputs.publicKey.value)) alert(UI_STRINGS.SAVE_PUBLIC_KEY_SUCCESS);
+        };
+        btn.savePublicKey?.addEventListener("click", savePublicKey);
         btn.getPublicKey?.addEventListener("click", () => this._getPublicKey());
         btn.removePublicKey?.addEventListener("click", () => {
             this.keyRequest++;
@@ -48,7 +51,7 @@ export class SettingsUIHandler {
         });
         inputs.publicKey?.addEventListener("input", () => { this.keyRequest++; });
         inputs.publicKey?.addEventListener("keydown", (event) => {
-            if (event.key === "Enter" && !event.isComposing) this._registerPublicKey(inputs.publicKey.value);
+            if (event.key === "Enter" && !event.isComposing) savePublicKey();
         });
         inputs.follow?.addEventListener("change", () => {
             this._updateViewer({ timelineMode: inputs.follow.checked ? "follow" : "global" });
@@ -109,13 +112,14 @@ export class SettingsUIHandler {
         } catch {
             this.syncViewer({ resetInput: true });
             alert(UI_STRINGS.INVALID_PUBKEY);
-            return;
+            return false;
         }
-        this._updateViewer({ pubkey });
+        return this._updateViewer({ pubkey });
     }
 
     applyStorageChange(key) {
         const { client, storage } = this;
+        if (key === "darkMode" || key === null) this.syncDarkMode();
         if (key === "relays" || key === null) {
             client.connect();
             client.startSubscriptions();
@@ -133,10 +137,13 @@ export class SettingsUIHandler {
     _updateViewer(changes) {
         try {
             this.client.updateViewerSettings(changes);
+            return true;
         } catch {
             alert(UI_STRINGS.SETTINGS_SAVE_FAILED);
+            return false;
+        } finally {
+            this.syncViewer({ resetInput: Object.hasOwn(changes, "pubkey") });
         }
-        this.syncViewer({ resetInput: Object.hasOwn(changes, "pubkey") });
     }
 
     syncViewer({ resetInput = false } = {}) {
@@ -145,7 +152,6 @@ export class SettingsUIHandler {
         const { inputs, buttons, lists, status } = this.dom;
         if (resetInput) inputs.publicKey.value = pubkey ? NostrCodec.toNpub(pubkey) : "";
         buttons.removePublicKey.disabled = !pubkey;
-        status.publicKey.textContent = pubkey ? `登録済み　${NostrCodec.formatShortNpub(pubkey).short}` : "";
         inputs.follow.disabled = inputs.umbrella.disabled = !pubkey;
         inputs.follow.checked = timelineMode === "follow";
         inputs.umbrella.checked = umbrellaEnabled;
@@ -631,7 +637,6 @@ export class UIManager {
                 blockedPubkeys: $("blockedPubkeyList"),
             },
             status: {
-                publicKey: $("publicKeyStatus"),
                 relayImport: $("relayImportStatus"),
                 follow: $("followStatus"),
                 mute: $("muteStatus"),
@@ -764,7 +769,7 @@ export class UIManager {
             }
             if (e.key === "Escape") this.toggleSettingsPanel(false);
             if (e.key === "Tab") {
-                const controls = [...panel.querySelectorAll("button:enabled, input:enabled, select:enabled")]
+                const controls = [...panel.querySelectorAll("button:enabled, input:enabled, select:enabled, a[href]")]
                     .filter((control) => !control.closest("[hidden]"));
                 const first = controls[0];
                 const last = controls.at(-1);

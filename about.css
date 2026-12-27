@@ -1,0 +1,569 @@
+@import "@fontsource/sawarabi-mincho/400.css";
+
+.icon-library {
+    position: absolute;
+    width: 0;
+    height: 0;
+}
+* {
+    box-sizing: border-box;
+}
+:root {
+    --bg: #5d98ba;
+    --heading: #182e46;
+    --ink: #182e46;
+    --accent: #9779b8;
+    --border: #465b95;
+    --logo: var(--accent);
+    --logo-end: var(--border);
+    --surface: rgba(255, 255, 255, 0.18);
+    --line: rgba(29, 53, 87, 0.38);
+    --button: #1d3557;
+    --button-text: #fff;
+}
+:root.dark {
+    color-scheme: dark;
+    --bg: #3a4172;
+    --ink: #b5c3d3;
+    --heading: #eef3ff;
+    --logo: #e4d6ff;
+    --logo-end: #aebfec;
+    --surface: rgba(255, 255, 255, 0.05);
+    --line: rgba(174, 191, 236, 0.36);
+    --button: #eef3ff;
+    --button-text: #1d3557;
+}
+body {
+    margin: 0;
+    color: var(--ink);
+    font:
+        16px "Sawarabi Mincho",
+        "Yu Mincho",
+        serif;
+    background: var(--bg);
+}
+a,
+button {
+    color: inherit;
+    text-decoration: none;
+}
+button {
+    font: inherit;
+    border: 0;
+    background: none;
+    padding: 0;
+    cursor: pointer;
+}
+a,
+button {
+    -webkit-tap-highlight-color: transparent;
+}
+:focus-visible {
+    outline: 2px solid var(--heading);
+    outline-offset: 4px;
+}
+svg {
+    width: 1em;
+    height: 1em;
+    stroke: currentColor;
+    stroke-width: 1.7;
+    fill: none;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+    flex: none;
+}
+[hidden],
+.sun,
+.dark .moon {
+    display: none !important;
+}
+.dark .sun {
+    display: block !important;
+}
+header,
+#theme,
+.more,
+.resources a,
+.author a,
+.gifts button,
+#dismiss {
+    display: flex;
+    align-items: center;
+}
+header {
+    justify-content: space-between;
+    padding: 22px 3.2vw 26px;
+    position: relative;
+    z-index: 1;
+    color: var(--heading);
+}
+.brand {
+    font-size: 40px;
+    line-height: 1.15;
+    font-weight: bold;
+    background: linear-gradient(var(--logo), var(--logo-end));
+    background-clip: text;
+    -webkit-text-fill-color: transparent;
+    white-space: nowrap;
+}
+.brand rt {
+    font-size: 0.6em;
+    letter-spacing: 0.05em;
+}
+.author a:hover,
+.resources a:hover {
+    text-decoration: underline;
+    text-underline-offset: 5px;
+}
+#theme {
+    width: 44px;
+    height: 44px;
+    justify-content: center;
+    font-size: 22px;
+}
+.brand:hover,
+#theme:hover,
+.gifts button:hover {
+    opacity: 0.88;
+}
+main {
+    width: min(92%, 1180px);
+    margin: 12px auto 0;
+    padding-bottom: max(60px, env(safe-area-inset-bottom));
+}
+.reading,
+.details {
+    display: flex;
+    align-items: stretch;
+}
+.reading {
+    flex-direction: row-reverse;
+    background: var(--surface);
+    border: 2px solid var(--border);
+    border-radius: 12px;
+    box-shadow: 0 8px 20px #0002;
+    padding: clamp(34px, 4vw, 60px) 0;
+}
+section {
+    flex: 1;
+    min-width: 0;
+}
+.reading section {
+    display: flex;
+    justify-content: center;
+}
+#features {
+    border-right: 1px solid var(--line);
+}
+.vertical,
+.copy {
+    writing-mode: vertical-rl;
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    white-space: nowrap;
+}
+.vertical {
+    font-size: clamp(15px, 1.57vw, 20px);
+    letter-spacing: 0.09em;
+    gap: 1.9em;
+}
+h1,
+h2,
+p {
+    margin: 0;
+    font-weight: 400;
+}
+h1,
+h2 {
+    letter-spacing: 0.15em;
+    color: var(--heading);
+    line-height: 1.18;
+}
+h1 {
+    font-size: 1.62em;
+    display: flex;
+    align-items: center;
+    gap: 0.65em;
+}
+h1 strong {
+    font-size: 2.22em;
+    letter-spacing: 0.11em;
+    font-weight: 400;
+}
+.copy {
+    line-height: 2;
+    gap: 1.4em;
+}
+.more {
+    gap: 9px;
+    font-size: 0.92em;
+    line-height: 1.6;
+    color: var(--heading);
+    border-bottom: 1px solid;
+    padding-bottom: 2px;
+    width: fit-content;
+}
+.copy .more {
+    font-size: 0.85em;
+    letter-spacing: 0.08em;
+    border-bottom: 0;
+    border-left: 1px solid;
+    padding: 0 0 3px 5px;
+    margin-right: 0.35em;
+}
+.features {
+    font-size: clamp(14px, 1.37vw, 17px);
+    letter-spacing: 0.045em;
+    gap: 1.8em;
+}
+.features h2 {
+    font-size: 1.85em;
+}
+.features .copy {
+    line-height: 1.92;
+    gap: 1.15em;
+}
+.details {
+    margin-top: 52px;
+    flex-direction: row-reverse;
+}
+.details section {
+    display: flex;
+    justify-content: center;
+    padding: 0 4.25%;
+}
+#support {
+    border-right: 1px solid var(--line);
+}
+.credits,
+.support {
+    font-size: clamp(14px, 1.4vw, 17px);
+    gap: 1.45em;
+    letter-spacing: 0.055em;
+}
+.credits h2,
+.support h2 {
+    font-size: 1.75em;
+}
+.author a span {
+    font-size: calc(1.75em - 3px);
+}
+.credits .copy {
+    line-height: 1.85;
+    gap: 1em;
+}
+.resources {
+    display: flex;
+    flex-direction: column;
+    border-right: 1px solid var(--line);
+}
+.resources a {
+    height: 17em;
+    width: clamp(48px, 4.6vw, 62px);
+    padding: 4px 0;
+    gap: 0.8em;
+    border-left: 1px solid var(--line);
+    color: var(--heading);
+}
+.resources small {
+    font: 0.8em system-ui;
+    letter-spacing: 0.12em;
+    color: var(--ink);
+}
+.resources span {
+    font-size: 1.1em;
+    min-height: 7.6em;
+}
+.resources svg {
+    margin-top: auto;
+}
+.support {
+    width: min(100%, 26em);
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+}
+.author {
+    --author-icon-size: calc(2.75em - 3px);
+    border-bottom: 1px solid var(--line);
+    padding-bottom: 1em;
+    white-space: nowrap;
+}
+.author img {
+    height: var(--author-icon-size);
+    width: var(--author-icon-size);
+    border-radius: 50%;
+    border: 2px solid #fff;
+    box-shadow: 0 2px 6px #1d355733;
+}
+.author a {
+    width: fit-content;
+    gap: 0.8em;
+    color: var(--heading);
+}
+.author svg,
+.resources svg,
+.more svg {
+    width: 16px;
+    height: 16px;
+}
+.donate {
+    display: flex;
+    flex-direction: row-reverse;
+    align-items: stretch;
+    gap: 1.45em;
+}
+.donate h2,
+.donate p {
+    writing-mode: vertical-rl;
+    white-space: nowrap;
+}
+.donate p {
+    line-height: 1.8;
+}
+.gifts {
+    display: grid;
+    flex: 1;
+    grid-template-columns: 7fr minmax(3.7em, 3fr);
+    grid-template-rows: repeat(2, 1fr);
+    gap: 0.65em;
+}
+.gifts button {
+    background: var(--button);
+    color: var(--button-text);
+    border-radius: 6px;
+    justify-content: center;
+    letter-spacing: 0.04em;
+    min-height: 44px;
+    padding: 6px 10px;
+    gap: 0.55em;
+    white-space: nowrap;
+    font-size: 1em;
+}
+.gifts svg {
+    font-size: 1.15em;
+}
+.gifts #stellar {
+    grid-column: 1 / -1;
+}
+.gifts #history svg {
+    font-size: 1.05em;
+}
+.gifts #history {
+    gap: 0.22em;
+    padding-inline: 0;
+    letter-spacing: 0;
+    background: var(--surface);
+    color: var(--heading);
+    border: 1px solid var(--heading);
+}
+dialog#xlm {
+    background: #fff;
+    border: none;
+    border-radius: 12px;
+    padding: 32px 24px 10px;
+    color: #182e46;
+    width: min(400px, 92vw);
+    max-height: 90dvh;
+    text-align: center;
+    color-scheme: light;
+}
+#xlm h2 {
+    color: inherit;
+}
+#xlm::backdrop {
+    background: #1d355799;
+}
+#dismiss {
+    position: absolute;
+    top: 10px;
+    right: 10px;
+    font-size: 20px;
+    padding: 8px;
+}
+@media (min-width: 901px) and (max-width: 1050px) {
+    .credits,
+    .support {
+        gap: 1em;
+    }
+    .credits .copy {
+        line-height: 1.65;
+        gap: 0.6em;
+    }
+    .resources a {
+        width: 45px;
+    }
+}
+@media (max-width: 900px) {
+    header {
+        padding: 16px 5%;
+    }
+    .brand {
+        font-size: 31px;
+    }
+    main {
+        width: min(94%, 600px);
+    }
+    .reading,
+    .details {
+        flex-direction: column;
+        padding: 0;
+    }
+    .reading section {
+        padding-block: 36px;
+    }
+    #features,
+    #support {
+        border-right: 0;
+    }
+    #features {
+        border-top: 1px solid var(--line);
+        margin-inline: 4%;
+    }
+    .vertical {
+        font-size: min(3.88vw, 20px);
+        gap: 1.28em;
+    }
+    .intro .copy {
+        gap: 1em;
+        line-height: 1.88;
+    }
+    .intro h1 {
+        font-size: 1.55em;
+    }
+    .features {
+        font-size: min(3.85vw, 17px);
+    }
+    .features .copy {
+        line-height: 1.6;
+        gap: 0.8em;
+    }
+    .features h2 {
+        font-size: 1.62em;
+    }
+    .details {
+        margin: 0 3%;
+    }
+    .details section {
+        padding: 36px 0;
+    }
+    #credits {
+        border-bottom: 1px solid var(--line);
+    }
+    .credits,
+    .support {
+        font-size: min(4.1vw, 17px);
+        gap: 0.8em;
+    }
+    .credits {
+        width: min(100%, 26em);
+    }
+    .author a {
+        margin-inline: auto;
+    }
+    .credits .copy {
+        line-height: 1.65;
+        gap: 0.7em;
+    }
+    .resources a {
+        width: min(12vw, 60px);
+    }
+    .support {
+        gap: 1.5em;
+    }
+    .donate {
+        gap: 1em;
+    }
+    .donate p {
+        line-height: 1.6;
+    }
+    .gifts {
+        gap: 0.5em;
+    }
+}
+@media (max-width: 360px) {
+    .donate {
+        gap: 0.7em;
+    }
+    .gifts button {
+        padding-inline: 4px;
+    }
+    .brand {
+        font-size: 26px;
+    }
+}
+
+/* XLM-tip-widget */
+.xlm-box {
+    font: 14px sans-serif;
+    max-width: 300px;
+    margin: 20px auto;
+    text-align: center;
+}
+.xlm-box input,
+.xlm-box button {
+    box-sizing: border-box;
+    width: 100%;
+    padding: 10px;
+    margin: 6px 0;
+    border-radius: 6px;
+}
+.xlm-box input {
+    border: 1px solid #888;
+}
+.xlm-box .xlm-amount-wrap {
+    position: relative;
+    display: block;
+}
+.xlm-box .xlm-amount {
+    padding-right: 90px;
+    background: #fff;
+    color: #111;
+}
+.xlm-box .xlm-ticker {
+    position: absolute;
+    right: 12px;
+    top: 50%;
+    transform: translateY(-50%);
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    color: #111;
+    font-weight: 600;
+    pointer-events: none;
+}
+.xlm-box .xlm-ticker img {
+    display: block;
+    width: 24px;
+    height: 24px;
+    flex: none;
+}
+.xlm-box .xlm-brand-notice {
+    font-size: 12px;
+    line-height: 1.4;
+    margin: 12px 0 0;
+}
+.xlm-box button {
+    border: 1px solid #111;
+    background: #111;
+    color: #fff;
+    cursor: pointer;
+}
+.xlm-box .xlm-btn {
+    background: #fff;
+    color: #111;
+}
+.xlm-box .xlm-summary {
+    overflow-wrap: anywhere;
+}
+.xlm-box .xlm-qr {
+    max-width: 100%;
+    height: auto;
+}
+.xlm-box .xlm-msg {
+    color: #b00020;
+}
+.xlm-box [hidden] {
+    display: none;
+}
