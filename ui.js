@@ -647,7 +647,6 @@ export class UIManager {
                 identifier: $("profileIdentifier"),
                 lightning: $("profileLightning"),
                 wallet: $("profileWallet"),
-                copyLightning: $("copyLightning"),
                 lud16: $("profileLud16"),
                 bio: $("profileBio"),
                 icon: $("profileIcon"),
@@ -712,17 +711,6 @@ export class UIManager {
 
         this.dom.profile.iconFallback?.addEventListener("click", async () => {
             if (this.profilePubkey) await this._copyNpub(this.profilePubkey);
-        });
-
-        this.dom.profile.copyLightning?.addEventListener("click", async () => {
-            const address = this.dom.profile.lud16.textContent;
-            if (!address) return;
-            try {
-                await navigator.clipboard.writeText(address);
-                alert(`${UI_STRINGS.COPY_LIGHTNING_SUCCESS}\n${address}`);
-            } catch {
-                alert(UI_STRINGS.COPY_LIGHTNING_FAILED);
-            }
         });
 
         this.settingsHandler.setupListeners();

@@ -1321,19 +1321,18 @@ body.is-resizing-composer {
     text-overflow: ellipsis;
 }
 
-.profile-check,
 .profile-address svg {
     flex: none;
     width: 1.2em;
-    text-align: center;
+    height: 1.2em;
 }
 
-.profile-address svg {
+#profileWallet svg {
     color: #ffdf40;
     filter: drop-shadow(0 1px 1px #324a68);
 }
 
-[data-theme="dark"] .profile-address svg {
+[data-theme="dark"] #profileWallet svg {
     filter: none;
 }
 
@@ -1342,19 +1341,16 @@ body.is-resizing-composer {
 }
 
 .profile-check {
-    color: #008663;
-    font-weight: 800;
+    color: #006b4b;
 }
 
 [data-theme="dark"] .profile-check {
     color: #42ddb1;
 }
 
-#profileLightning:not([hidden]) {
+#profileLightning {
     grid-row: 2;
-    display: flex;
-    align-items: center;
-    gap: 4px;
+    align-self: center;
 }
 
 #profileWallet {
@@ -1364,19 +1360,6 @@ body.is-resizing-composer {
 
 #profileWallet:hover {
     text-decoration: underline;
-}
-
-#copyLightning {
-    display: grid;
-    place-items: center;
-    flex: none;
-    width: 30px;
-    height: 100%;
-    padding: 0;
-    border: 0;
-    background: none;
-    color: inherit;
-    cursor: copy;
 }
 
 .profile-icon-large {

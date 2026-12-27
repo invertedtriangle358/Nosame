@@ -1,4 +1,5 @@
-import { copyFile, mkdir, readFile } from "node:fs/promises";
+import { createHash } from "node:crypto";
+import { copyFile, mkdir, readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { build } from "esbuild";
@@ -20,9 +21,18 @@ const result = await build({
     metafile: true,
 });
 
+// Give each bundle a new URL when its contents change on GitHub Pages.
+let html = await readFile(join(root, "index.html"), "utf8");
+for (const file of ["main.js", "style.css"]) {
+    const bytes = await readFile(join(dist, file));
+    const version = createHash("sha256").update(bytes).digest("hex").slice(0, 16);
+    html = html.replace(`"${file}"`, `"${file}?v=${version}"`);
+}
+await writeFile(join(dist, "index.html"), html);
+
 await mkdir(join(dist, "icons"), { recursive: true });
 const staticFiles = [
-    "index.html", "THIRD-PARTY-NOTICES.txt", "manifest.json",
+    "THIRD-PARTY-NOTICES.txt", "manifest.json",
     "icons/favicon.svg", "icons/favicon.ico", "icons/apple-touch-icon.png",
     "icons/favicon-32x32.png", "icons/favicon-96x96.png", "icons/favicon-192x192.png",
     "icons/favicon-256x256.png", "icons/favicon-512x512.png",

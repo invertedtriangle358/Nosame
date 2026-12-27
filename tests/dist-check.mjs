@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import assert from "node:assert/strict";
 import { readFile, readdir } from "node:fs/promises";
 import { test } from "node:test";
@@ -8,6 +9,12 @@ test("V-01 V-06 build runs same-origin scripts and fonts with restrictive CSP", 
     const html = await readFile(new URL("dist/index.html", root), "utf8");
     const js = await readFile(new URL("dist/main.js", root), "utf8");
     const css = await readFile(new URL("dist/style.css", root), "utf8");
+    for (const [file, contents] of [["main.js", js], ["style.css", css]]) {
+        const version = createHash("sha256").update(contents).digest("hex").slice(0, 16);
+        assert.ok(html.includes(`"${file}?v=${version}"`));
+    }
+    assert.match(html, /<svg class="profile-check"/);
+    assert.doesNotMatch(html, /id="copyLightning"/);
     assert.match(html, /http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; font-src 'self';/);
     assert.match(html, /manifest-src 'self';/);
     assert.match(html, /connect-src wss:; object-src 'none'; base-uri 'none'; form-action 'none'/);
