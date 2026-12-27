@@ -126,6 +126,7 @@ export const UI_STRINGS = {
     INVALID_WSS: "有効な wss:// URL を入力してください。",
     TOO_MANY_RELAYS: "登録できるリレーの上限に達しました。",
     INVALID_PUBKEY: "有効な hex 公開鍵 または npub を入力してください。",
+    SAVE_PUBLIC_KEY_SUCCESS: "公開鍵を保存しました",
     SAVE_RELAY_SUCCESS: "接続設定を保存しました。",
     DUPLICATE_RELAY: "そのリレーはすでに登録されています。",
     DUPLICATE_NG: "その禁句はすでに登録されています。",

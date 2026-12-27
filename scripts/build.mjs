@@ -6,9 +6,13 @@ import { build } from "esbuild";
 
 const root = fileURLToPath(new URL("../", import.meta.url));
 const dist = join(root, "dist");
+const pages = {
+    "index.html": ["main.js", "style.css"],
+    "about.html": ["about.js", "about.css"],
+};
 const result = await build({
     absWorkingDir: root,
-    entryPoints: ["main.js", "style.css"],
+    entryPoints: Object.values(pages).flat(),
     outdir: dist,
     assetNames: "fonts/[name]-[hash]",
     bundle: true,
@@ -22,13 +26,15 @@ const result = await build({
 });
 
 // Give each bundle a new URL when its contents change on GitHub Pages.
-let html = await readFile(join(root, "index.html"), "utf8");
-for (const file of ["main.js", "style.css"]) {
-    const bytes = await readFile(join(dist, file));
-    const version = createHash("sha256").update(bytes).digest("hex").slice(0, 16);
-    html = html.replace(`"${file}"`, `"${file}?v=${version}"`);
+for (const [page, assets] of Object.entries(pages)) {
+    let html = await readFile(join(root, page), "utf8");
+    for (const file of assets) {
+        const bytes = await readFile(join(dist, file));
+        const version = createHash("sha256").update(bytes).digest("hex").slice(0, 16);
+        html = html.replace(`"${file}"`, `"${file}?v=${version}"`);
+    }
+    await writeFile(join(dist, page), html);
 }
-await writeFile(join(dist, "index.html"), html);
 
 await mkdir(join(dist, "icons"), { recursive: true });
 const staticFiles = [
@@ -45,6 +51,10 @@ for (const input of Object.keys(result.metafile.inputs)) {
     const match = /^node_modules\/((?:@[^/]+\/)?[^/]+)\//.exec(input);
     if (match) packages.add(match[1]);
 }
+// qrcode-generator does not ship a LICENSE file. Its MIT notice is in THIRD-PARTY-NOTICES.txt.
+packages.delete("qrcode-generator");
+await copyFile(join(root, "node_modules/nostr-zap-view/THIRD_PARTY_LICENSES.txt"),
+    join(dist, "licenses/nostr-zap-view-dependencies.txt"));
 for (const name of packages) {
     const source = join(root, "node_modules", name);
     const { version } = JSON.parse(await readFile(join(source, "package.json"), "utf8"));

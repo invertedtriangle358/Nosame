@@ -37,7 +37,8 @@
     color: #eef3ff;
 }
 
-[data-theme="dark"] .note .content {
+[data-theme="dark"] .note .content,
+[data-theme="dark"] .note .meta .time {
     color: #b5c3d3;
 }
 
@@ -783,6 +784,21 @@ body.is-resizing-composer {
     background: var(--c-btn-blue-hover);
 }
 
+.about-link {
+    flex-direction: row;
+    align-items: center;
+    justify-content: space-between;
+    color: inherit;
+    font-weight: bold;
+    text-decoration: none;
+}
+
+.about-link:is(:hover, :focus-visible) {
+    background: var(--c-btn-blue);
+    text-decoration: underline;
+    text-underline-offset: 4px;
+}
+
 .settings-section input[type="text"] {
     min-width: 0;
 }
@@ -806,7 +822,8 @@ body.is-resizing-composer {
     color: #e6e6e6;
 }
 
-.settings-section small[lang="en"] {
+.settings-section small[lang="en"],
+#profileImagePrivacy [lang="en"] {
     display: block;
     margin-top: 2px;
 }
