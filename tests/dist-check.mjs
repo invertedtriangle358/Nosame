@@ -17,9 +17,9 @@ test("V-01 V-06 build runs same-origin scripts and fonts with restrictive CSP", 
     assert.match(css, /url\(["']?\.?\/?fonts\//);
     assert.doesNotMatch(css, /url\(["']?https?:/);
     for (const file of [
-        "manifest.json", "favicon.svg", "favicon.ico", "favicon-32x32.png",
-        "favicon-96x96.png", "apple-touch-icon.png", "favicon-192x192.png",
-        "favicon-256x256.png", "favicon-512x512.png",
+        "manifest.json", "icons/favicon.svg", "icons/favicon.ico", "icons/favicon-32x32.png",
+        "icons/favicon-96x96.png", "icons/apple-touch-icon.png", "icons/favicon-192x192.png",
+        "icons/favicon-256x256.png", "icons/favicon-512x512.png",
     ]) {
         assert.deepEqual(await readFile(new URL("dist/" + file, root)), await readFile(new URL(file, root)));
     }
@@ -37,9 +37,7 @@ test("V-10 the Pages workflow pins actions and deploys only after verification",
     assert.match(workflow, /deploy:[\s\S]*needs: verify[\s\S]*pages: write[\s\S]*id-token: write/);
     const files = await readdir(new URL("dist/", root));
     assert.deepEqual(files.sort(), [
-        "THIRD-PARTY-NOTICES.txt", "apple-touch-icon.png", "favicon-192x192.png",
-        "favicon-256x256.png", "favicon-32x32.png", "favicon-512x512.png",
-        "favicon-96x96.png", "favicon.ico", "favicon.svg", "fonts",
+        "THIRD-PARTY-NOTICES.txt", "fonts", "icons",
         "index.html", "licenses", "main.js", "manifest.json", "style.css",
     ]);
 });
