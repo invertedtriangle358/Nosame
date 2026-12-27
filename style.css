@@ -168,19 +168,16 @@ main {
     display: grid;
     flex: 1;
     min-height: 0;
-    grid-template:
-        "feed composer" minmax(180px, 1fr)
-        "controls controls" auto / minmax(0, 1fr) auto;
+    grid-template: "feed composer" minmax(180px, 1fr) / minmax(0, 1fr) auto;
+    padding-bottom: env(safe-area-inset-bottom, 0px);
 }
 
 main[data-composer-side="left"] {
     grid-template-columns: auto minmax(0, 1fr);
-    grid-template-areas:
-        "composer feed"
-        "controls controls";
+    grid-template-areas: "composer feed";
 }
 
-main:has(> #profilePage[aria-hidden="false"]) > :is(.timeline-wrap, .timeline-controls) {
+main:has(> #profilePage[aria-hidden="false"]) > .timeline-wrap {
     display: none;
 }
 
@@ -330,6 +327,11 @@ body.is-resizing-composer {
     padding: 7px;
 }
 
+.vertical-timeline:focus-visible {
+    outline: 2px solid var(--c-white);
+    outline-offset: -2px;
+}
+
 .vertical-timeline.no-read-relay {
     align-items: center;
     justify-content: center;
@@ -396,14 +398,6 @@ body.is-resizing-composer {
     }
 }
 
-.timeline-controls {
-    grid-area: controls;
-    display: flex;
-    justify-content: center;
-    gap: min(150px, 40vw);
-    padding: 8px 0 max(16px, env(safe-area-inset-bottom));
-}
-
 /* 横向きでは投稿・消去を横に並べ、縦書きの入力領域を確保する。 */
 @media (max-height: 430px) {
     header {
@@ -430,28 +424,6 @@ body.is-resizing-composer {
     .composer {
         margin-top: 6px;
     }
-
-    .timeline-controls {
-        padding-block: 4px max(8px, env(safe-area-inset-bottom));
-    }
-}
-
-.timeline-controls button {
-    display: grid;
-    place-items: center;
-    width: 3.2rem;
-    height: 38px;
-    padding: 0;
-    border: none;
-    border-radius: var(--radius-l);
-    background: var(--c-accent);
-    color: var(--c-white);
-    cursor: pointer;
-    transition: background 0.2s;
-}
-
-.timeline-controls button:hover {
-    background: var(--c-accent-dark);
 }
 
 /* ==============================
@@ -624,8 +596,7 @@ body.is-resizing-composer {
     cursor: pointer;
 }
 
-.note-actions svg,
-.timeline-controls svg {
+.note-actions svg {
     display: block;
     width: 20px;
     height: 20px;
@@ -642,8 +613,7 @@ body.is-resizing-composer {
 }
 
 .note .pubkey:focus-visible,
-.note-actions button:focus-visible,
-.timeline-controls button:focus-visible {
+.note-actions button:focus-visible {
     outline: 2px solid var(--c-white);
     outline-offset: 2px;
 }
