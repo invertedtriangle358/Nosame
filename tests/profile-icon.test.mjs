@@ -125,7 +125,7 @@ test("only the developer key uses the local 256px favicon as the profile fallbac
     ui.profilePubkey = developer;
     ui.refreshProfilePicture();
     assert.equal(icon.src, undefined);
-    assert.match(iconFallback.innerHTML, /src="favicon-256x256\.png"/);
+    assert.match(iconFallback.innerHTML, /src="icons\/favicon-256x256\.png"/);
     assert.match(iconFallback.ariaLabel, /開発者/);
     assert.equal(iconFallback.hidden, false);
 
@@ -137,7 +137,7 @@ test("only the developer key uses the local 256px favicon as the profile fallbac
     assert.equal(iconFallback.hidden, true);
     icon.onerror();
     assert.equal(iconFallback.hidden, false);
-    assert.match(iconFallback.innerHTML, /src="favicon-256x256\.png"/);
+    assert.match(iconFallback.innerHTML, /src="icons\/favicon-256x256\.png"/);
 
     enabled = false;
     ui.profilePubkey = developer.slice(0, -1) + "0";

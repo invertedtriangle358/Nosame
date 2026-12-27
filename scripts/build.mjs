@@ -20,11 +20,12 @@ const result = await build({
     metafile: true,
 });
 
+await mkdir(join(dist, "icons"), { recursive: true });
 const staticFiles = [
     "index.html", "THIRD-PARTY-NOTICES.txt", "manifest.json",
-    "favicon.svg", "favicon.ico", "apple-touch-icon.png",
-    "favicon-32x32.png", "favicon-96x96.png", "favicon-192x192.png",
-    "favicon-256x256.png", "favicon-512x512.png",
+    "icons/favicon.svg", "icons/favicon.ico", "icons/apple-touch-icon.png",
+    "icons/favicon-32x32.png", "icons/favicon-96x96.png", "icons/favicon-192x192.png",
+    "icons/favicon-256x256.png", "icons/favicon-512x512.png",
 ];
 await Promise.all(staticFiles.map((file) =>
     copyFile(join(root, file), join(dist, file))));

@@ -1735,7 +1735,7 @@ export class UIManager {
         if (this.profilePubkey && this.iconPubkey !== this.profilePubkey) {
             const developer = this.profilePubkey === DEVELOPER_PUBKEY;
             fallback.innerHTML = developer
-                ? '<img src="favicon-256x256.png" alt="" draggable="false">'
+                ? '<img src="icons/favicon-256x256.png" alt="" draggable="false">'
                 : profileIconSvg(this.profilePubkey);
             fallback.title = fallback.ariaLabel = developer ? "野雨の開発者の公開鍵をコピー" : "公開鍵をコピー";
             this.iconPubkey = this.profilePubkey;

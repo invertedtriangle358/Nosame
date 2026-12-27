@@ -162,6 +162,7 @@ URL を手入力するときは右の「+」を押します。左の「NIP-07」
 ```text
 .
 ├── index.html          # HTML構造
+├── icons/              # ファビコン・ホーム画面用アイコン（PNG、ICO、SVG）
 ├── style.css           # 縦書きレイアウト、テーマ、UIスタイル
 ├── main.js             # エントリーポイント、各クラスの初期化
 ├── config.js           # 定数、UI文言、初期設定
