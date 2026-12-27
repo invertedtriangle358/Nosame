@@ -646,6 +646,8 @@ export class UIManager {
                 nip05: $("profileNip05"),
                 identifier: $("profileIdentifier"),
                 lightning: $("profileLightning"),
+                wallet: $("profileWallet"),
+                copyLightning: $("copyLightning"),
                 lud16: $("profileLud16"),
                 bio: $("profileBio"),
                 icon: $("profileIcon"),
@@ -712,7 +714,7 @@ export class UIManager {
             if (this.profilePubkey) await this._copyNpub(this.profilePubkey);
         });
 
-        this.dom.profile.lightning?.addEventListener("click", async () => {
+        this.dom.profile.copyLightning?.addEventListener("click", async () => {
             const address = this.dom.profile.lud16.textContent;
             if (!address) return;
             try {
@@ -1720,6 +1722,8 @@ export class UIManager {
         fields.nip05.hidden = !profile.nip05;
         fields.lud16.textContent = profile.lud16 || "";
         fields.lightning.hidden = !profile.lud16;
+        if (profile.lud16) fields.wallet.href = `lightning:${profile.lud16}`;
+        else fields.wallet.removeAttribute("href");
         fields.bio.textContent = profile.about || "";
         this.refreshProfilePicture();
     }
