@@ -40,15 +40,16 @@ test("V-01 V-06 build runs same-origin scripts and fonts with restrictive CSP", 
 test("the last settings link opens the About page with AnyZap and Stellar under the Pages base path", async () => {
     const index = await readFile(new URL("dist/index.html", root), "utf8");
     assert.match(index, /<a [^>]*href="about\.html"[^>]*>\s*野雨について[\s\S]*?<\/a>\s*<\/div>\s*<\/aside>/);
-    assert.doesNotMatch(index, /publicKeyStatus|about\.js|any-zap|anyzap/);
+    assert.doesNotMatch(index, /publicKeyStatus|about\.js|any-zap|anyzap|nosskey\.app/);
     const html = await readFile(new URL("dist/about.html", root), "utf8");
     const base = new URL("https://example.org/Nosame/about.html");
-    const anyzap = "https://cdn.jsdelivr.net/npm/anyzap@";
-    assert.equal(html.match(/script-src ([^;]+);/)[1], `'self' ${anyzap}1 ${anyzap}1.1.0/dist/login.js`);
+    const anyzap = "https://cdn.jsdelivr.net/npm/anyzap@1.3.0";
+    assert.equal(html.match(/script-src ([^;]+);/)[1], `'self' ${anyzap} ${anyzap}/dist/login.js`);
+    assert.equal(html.match(/frame-src ([^;]+);/)[1], "https://nosskey.app");
     assert.doesNotMatch(html, /unsafe-eval|data-nzv-id|id="(?:zap|history)"/);
     assert.equal(html.match(/<script\b/g).length, 2);
     assert.match(html, /<script type="module" src="about\.js\?v=[0-9a-f]+"><\/script>/);
-    assert.ok(html.includes(`<script src="${anyzap}1" async></script>`));
+    assert.ok(html.includes(`<script src="${anyzap}" async></script>`));
     for (const file of ["about.js", "about.css"]) {
         const bytes = await readFile(new URL("dist/" + file, root));
         const version = createHash("sha256").update(bytes).digest("hex").slice(0, 16);
