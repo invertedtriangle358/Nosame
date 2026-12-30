@@ -37,14 +37,18 @@ test("V-01 V-06 build runs same-origin scripts and fonts with restrictive CSP", 
     assert.ok(licenses.some((file) => file.startsWith("@fontsource-sawarabi-mincho@")));
 });
 
-test("the last settings link opens the self-contained About page under the Pages base path", async () => {
+test("the last settings link opens the About page with AnyZap and Stellar under the Pages base path", async () => {
     const index = await readFile(new URL("dist/index.html", root), "utf8");
     assert.match(index, /<a [^>]*href="about\.html"[^>]*>\s*野雨について[\s\S]*?<\/a>\s*<\/div>\s*<\/aside>/);
-    assert.doesNotMatch(index, /publicKeyStatus|about\.js|data-nzv-id/);
+    assert.doesNotMatch(index, /publicKeyStatus|about\.js|any-zap|anyzap/);
     const html = await readFile(new URL("dist/about.html", root), "utf8");
     const base = new URL("https://example.org/Nosame/about.html");
-    assert.match(html, /script-src 'self';/);
-    assert.doesNotMatch(html, /<script(?! type="module" src="about\.js\?v=)|unsafe-eval/);
+    const anyzap = "https://cdn.jsdelivr.net/npm/anyzap@";
+    assert.equal(html.match(/script-src ([^;]+);/)[1], `'self' ${anyzap}1 ${anyzap}1.1.0/dist/login.js`);
+    assert.doesNotMatch(html, /unsafe-eval|data-nzv-id|id="(?:zap|history)"/);
+    assert.equal(html.match(/<script\b/g).length, 2);
+    assert.match(html, /<script type="module" src="about\.js\?v=[0-9a-f]+"><\/script>/);
+    assert.ok(html.includes(`<script src="${anyzap}1" async></script>`));
     for (const file of ["about.js", "about.css"]) {
         const bytes = await readFile(new URL("dist/" + file, root));
         const version = createHash("sha256").update(bytes).digest("hex").slice(0, 16);
@@ -52,13 +56,12 @@ test("the last settings link opens the self-contained About page under the Pages
     }
     assert.equal(new URL(html.match(/class="brand" href="([^"]+)"/)[1], base).pathname, "/Nosame/");
     const author = html.match(/href="\.\/#profile\/(npub1[a-z0-9]+)"/)[1];
-    assert.ok(html.includes(`data-npub="${author}"`));
-    assert.ok(html.includes(`data-nzv-id="${author}"`));
+    const zap = html.match(/<any-zap\b[^>]*>Zap !<\/any-zap>/)[0];
+    assert.ok(zap.includes(`to="${author}"`));
+    assert.ok(zap.includes('target="https://invertedtriangle358.github.io/Nosame/about.html"'));
+    assert.match(zap, /show="row"/);
+    assert.match(zap, /color="#5b2067"/);
     assert.match(html, /data-destination="GARNSNBFH3YJSYT2D3NKF2YIHW2UH4KYRUEUQYDOO4XBJOKYNFOF6LOI"/);
-    const licenses = await readdir(new URL("dist/licenses/", root));
-    for (const name of ["nostr-zap", "nostr-zap-view"]) {
-        assert.ok(licenses.some((file) => file.startsWith(name + "@")));
-    }
 });
 
 test("V-10 the Pages workflow pins actions and deploys only after verification", async () => {

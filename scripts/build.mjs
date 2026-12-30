@@ -53,8 +53,6 @@ for (const input of Object.keys(result.metafile.inputs)) {
 }
 // qrcode-generator does not ship a LICENSE file. Its MIT notice is in THIRD-PARTY-NOTICES.txt.
 packages.delete("qrcode-generator");
-await copyFile(join(root, "node_modules/nostr-zap-view/THIRD_PARTY_LICENSES.txt"),
-    join(dist, "licenses/nostr-zap-view-dependencies.txt"));
 for (const name of packages) {
     const source = join(root, "node_modules", name);
     const { version } = JSON.parse(await readFile(join(source, "package.json"), "utf8"));

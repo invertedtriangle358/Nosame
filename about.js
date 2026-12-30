@@ -1,6 +1,3 @@
-// These widgets register their own buttons. Only the About page imports them.
-import "nostr-zap";
-import "nostr-zap-view";
 import { setupStellarTip } from "./stellar-tip.js";
 
 const root = document.documentElement;

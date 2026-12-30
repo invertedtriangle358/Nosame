@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' https: data:; connect-src https: wss:; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' https://cdn.jsdelivr.net/npm/anyzap@1 https://cdn.jsdelivr.net/npm/anyzap@1.1.0/dist/login.js; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' https: data:; connect-src https: wss:; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="theme-color" content="#5d98ba">
 <meta name="referrer" content="no-referrer">
 <title>野雨について｜Nosame</title>
@@ -74,8 +74,11 @@
           <h2 id="support-title">支援</h2>
           <p>Zap または<br>Stellar Lumens で<br>開発を応援できます。</p>
           <div class="gifts">
-            <button id="zap" data-npub="npub10hqkwugj7p027j250qr9gwcuqpkwxftj0rjjk8y6hlmryu8dwp8s2runf2" data-relays="wss://relay-jp.nostr.wirednet.jp,wss://yabu.me,wss://relay.damus.io,wss://nos.lol"><svg viewBox="0 0 24 24"><path d="M14 2 4 14h7l-1 8L20 9h-7z"/></svg>Zap</button>
-            <button id="history" aria-label="Zap履歴" data-title="逆砂 参角" data-nzv-id="npub10hqkwugj7p027j250qr9gwcuqpkwxftj0rjjk8y6hlmryu8dwp8s2runf2" data-relay-urls="wss://relay-jp.nostr.wirednet.jp,wss://yabu.me,wss://relay.damus.io,wss://nos.lol"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12a9 9 0 1 0 3-6.7L3 8M3 3v5h5M12 7v5l3 2"/></svg>履歴</button>
+            <any-zap
+              target="https://invertedtriangle358.github.io/Nosame/about.html"
+              to="npub10hqkwugj7p027j250qr9gwcuqpkwxftj0rjjk8y6hlmryu8dwp8s2runf2"
+              show="row"
+              color="#5b2067">Zap !</any-zap>
             <button id="stellar"><svg viewBox="0 0 24 24"><path d="M4 12a8 8 0 0 1 15-4M20 12a8 8 0 0 1-15 4M2 13 22 3M2 21 22 11"/></svg>Stellar Lumens</button>
           </div>
         </div>
@@ -107,5 +110,6 @@
   </p>
 </div>
 </dialog>
+<script src="https://cdn.jsdelivr.net/npm/anyzap@1" async></script>
 </body>
 </html>

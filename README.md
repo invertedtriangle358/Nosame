@@ -12,7 +12,7 @@
 
 設定の一番下にある「野雨について」から、使い方や制限、クレジット、作者への支援方法を新しいタブで確認できます。左上のロゴから野雨本体を開けます。配色は本体と共有されます。
 
-Zapと履歴を開くと、支援用のリレーや外部サービスに接続します。本体で設定したリレーと異なる接続先や、プロフィール画像の配信元にIPアドレスなどが伝わることがあります。Stellarの送金用QRコードはブラウザ内で生成します。送金先と金額はウォレットで確認してください。
+説明ページを開くと、jsDelivr から AnyZap を読み込みます。支援欄が画面に近づくと、Zap ボタンを押す前でも支援者の表示のためにリレーや外部サービスに接続します。本体で設定したリレーと異なる接続先や、プロフィール画像の配信元にIPアドレスなどが伝わることがあります。Stellarの送金用QRコードはブラウザ内で生成します。送金先と金額はウォレットで確認してください。
 
 ### 縦書きインターフェース
 
@@ -205,7 +205,7 @@ npm run test:build
 
 生成された `dist/` を HTTP(S) で配信します。GitHub Pages の公開元は GitHub Actions に設定します。ワークフローはテスト、依存監査、ビルド、公開ファイル検査が成功した `main` の実行から `dist/` を公開します。
 
-署名検証に nostr-tools 2.26.1、ビルドに esbuild 0.28.2、フォントに Fontsource Sawarabi Mincho 5.3.1 を固定しています。依存を更新する場合は公式のリリースとライセンスを確認し、対象の正確なバージョンを package.json とロックファイルへ反映して、上記のコマンドをクリーンな環境で実行します。説明ページでのみ nostr-zap 1.3.2、nostr-zap-view 1.4.6、qrcode-generator 2.0.4 と [XLM-tip-widget](https://github.com/invertedtriangle358/XLM-tip-widget) を使用します。ライセンスは `dist/licenses/` と `dist/THIRD-PARTY-NOTICES.txt` に出力されます。
+署名検証に nostr-tools 2.26.1、ビルドに esbuild 0.28.2、フォントに Fontsource Sawarabi Mincho 5.3.1 を固定しています。依存を更新する場合は公式のリリースとライセンスを確認し、対象の正確なバージョンを package.json とロックファイルへ反映して、上記のコマンドをクリーンな環境で実行します。説明ページでのみ [AnyZap](https://github.com/Lokuyow/anyzap)（jsDelivr の `anyzap@1`）、qrcode-generator 2.0.4 と [XLM-tip-widget](https://github.com/invertedtriangle358/XLM-tip-widget) を使用します。AnyZap の更新時は、ログイン用スクリプトの URL が `about.html` の CSP と一致するか確認します。同梱する依存関係のライセンスは `dist/licenses/` と `dist/THIRD-PARTY-NOTICES.txt` に出力されます。
 
 GitHub管理者は `main` の保護と `Test, audit and build` の必須化を検討してください。依存更新の通知や自動PRは Dependabot などで管理できます。
 

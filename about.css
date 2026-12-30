@@ -325,9 +325,15 @@ h1 strong {
 .gifts {
     display: grid;
     flex: 1;
-    grid-template-columns: 7fr minmax(3.7em, 3fr);
-    grid-template-rows: repeat(2, 1fr);
+    min-width: 0;
+    grid-template-columns: minmax(0, 1fr);
+    align-content: center;
     gap: 0.65em;
+}
+.gifts any-zap {
+    justify-self: center;
+    max-width: 100%;
+    min-height: 34px;
 }
 .gifts button {
     background: var(--button);
@@ -343,20 +349,6 @@ h1 strong {
 }
 .gifts svg {
     font-size: 1.15em;
-}
-.gifts #stellar {
-    grid-column: 1 / -1;
-}
-.gifts #history svg {
-    font-size: 1.05em;
-}
-.gifts #history {
-    gap: 0.22em;
-    padding-inline: 0;
-    letter-spacing: 0;
-    background: var(--surface);
-    color: var(--heading);
-    border: 1px solid var(--heading);
 }
 dialog#xlm {
     background: #fff;
