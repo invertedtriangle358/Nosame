@@ -1126,11 +1126,27 @@ body.is-resizing-composer {
 /* 横並びのプロフィールでは、見出し・タイムライン・投稿欄の上下余白を共有する。 */
 @media (width > 920px) and (height > 480px) {
     main:has(> #profilePage[aria-hidden="false"]) {
-        padding-block: 24px;
+        --profile-inset: 24px;
+        padding-top: var(--profile-inset);
     }
 
     main:has(> #profilePage[aria-hidden="false"]) > .sidebar {
-        margin-block: 0;
+        margin-block: 0 var(--profile-inset);
+    }
+
+    .profile-page {
+        container-type: size;
+        padding-bottom: var(--profile-inset);
+    }
+
+    /* 横スクロールバーは下余白に収め、カードはBIOと同じ高さまで伸ばす。 */
+    .profile-timeline {
+        container-type: normal;
+        margin-bottom: calc(-1 * var(--profile-inset));
+    }
+
+    .profile-timeline > .note {
+        height: 100cqh;
     }
 }
 
@@ -1169,7 +1185,8 @@ body.is-resizing-composer {
     isolation: isolate;
     grid-area: heading;
     display: grid;
-    grid-template-columns: calc(256px + 2 * var(--inset)) minmax(0, 1fr);
+    /* 高さの低い画面でもBIOに約2行分と余白を残す。 */
+    grid-template-columns: clamp(180px, 100cqh - 100px, 256px + 2 * var(--inset)) minmax(0, 1fr);
     grid-template-rows: auto 1fr;
     min-width: 0;
     color: #182e46;
@@ -1349,7 +1366,7 @@ body.is-resizing-composer {
     max-width: none;
     width: 100%;
     min-height: calc(1lh + 28px);
-    max-height: min(270px, 100%);
+    align-self: stretch;
     padding: 14px;
     margin-top: 0;
     border-radius: var(--radius-xl);
@@ -1371,7 +1388,7 @@ body.is-resizing-composer {
     gap: 12px;
     min-width: 0;
     min-height: 0;
-    padding: 0 0 28px;
+    padding: 0;
     border-top: none;
     align-content: flex-start;
     overflow-x: auto;
