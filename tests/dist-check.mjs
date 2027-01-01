@@ -43,7 +43,7 @@ test("the last settings link opens the About page with AnyZap and Stellar under 
     assert.doesNotMatch(index, /publicKeyStatus|about\.js|any-zap|anyzap|nosskey\.app/);
     const html = await readFile(new URL("dist/about.html", root), "utf8");
     const base = new URL("https://example.org/Nosame/about.html");
-    const anyzap = "https://cdn.jsdelivr.net/npm/anyzap@1.3.0";
+    const anyzap = "https://cdn.jsdelivr.net/npm/anyzap@1.3.1";
     assert.equal(html.match(/script-src ([^;]+);/)[1], `'self' ${anyzap} ${anyzap}/dist/login.js`);
     assert.equal(html.match(/frame-src ([^;]+);/)[1], "https://nosskey.app");
     assert.doesNotMatch(html, /unsafe-eval|data-nzv-id|id="(?:zap|history)"/);
@@ -55,7 +55,7 @@ test("the last settings link opens the About page with AnyZap and Stellar under 
         const version = createHash("sha256").update(bytes).digest("hex").slice(0, 16);
         assert.ok(html.includes(`"${file}?v=${version}"`));
     }
-    assert.equal(new URL(html.match(/class="brand" href="([^"]+)"/)[1], base).pathname, "/Nosame/");
+    assert.equal(new URL(html.match(/class="title-ruby" href="([^"]+)"/)[1], base).pathname, "/Nosame/");
     const author = html.match(/href="\.\/#profile\/(npub1[a-z0-9]+)"/)[1];
     const zap = html.match(/<any-zap\b[^>]*>Zap !<\/any-zap>/)[0];
     assert.ok(zap.includes(`to="${author}"`));

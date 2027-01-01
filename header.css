@@ -1,0 +1,43 @@
+/* 野雨本体と「野雨について」で共通のヘッダー */
+header {
+    position: relative;
+    flex: none;
+    min-height: 90px;
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    padding: 8px 12px;
+}
+
+.title-ruby {
+    margin: 14px;
+    font: bold 40px "Sawarabi Mincho", serif;
+    white-space: nowrap;
+    background: linear-gradient(180deg, var(--c-accent), var(--c-accent-dark));
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    background-clip: text;
+    cursor: pointer;
+    outline-offset: 6px;
+}
+
+.title-ruby rt {
+    font-size: 0.6em;
+    letter-spacing: 0.05em;
+}
+
+@media (max-width: 768px) {
+    header {
+        align-items: center;
+    }
+}
+
+@media (max-height: 430px) {
+    header {
+        padding-block: 0;
+    }
+
+    .title-ruby {
+        margin-block: 4px;
+    }
+}
