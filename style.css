@@ -1,4 +1,5 @@
 @import "@fontsource/sawarabi-mincho/400.css";
+@import "./header.css";
 
 /* ==============================
    基本変数（色・サイズ）
@@ -67,36 +68,6 @@ body {
     font-family: "Sawarabi Mincho", serif;
 }
 
-h1 {
-    margin: 14px;
-    font-size: 40px;
-    background: linear-gradient(180deg, var(--c-accent), var(--c-accent-dark));
-    -webkit-background-clip: text;
-    -webkit-text-fill-color: transparent;
-    background-clip: text;
-    cursor: pointer;
-    outline-offset: 6px;
-}
-
-.title-ruby rt {
-    font-size: 0.6em;
-    color: var(--c-gray);
-    letter-spacing: 0.05em;
-}
-
-/* ==============================
-   ヘッダー
-============================== */
-header {
-    position: relative;
-    flex: none;
-    min-height: 90px;
-    display: flex;
-    align-items: flex-start;
-    justify-content: space-between;
-    padding: 8px 12px;
-}
-
 /* SVG のみを三角形にし、ボタン全体をタップできるようにする。 */
 .corner-button {
     position: absolute;
@@ -153,10 +124,6 @@ header {
 
 /* ---- スマホ ---- */
 @media (max-width: 768px) {
-    header {
-        align-items: center;
-    }
-
     .settings-panel-inner {
         padding-bottom: 56px;
     }
@@ -401,14 +368,6 @@ body.is-resizing-composer {
 
 /* 横向きでは投稿・消去を横に並べ、縦書きの入力領域を確保する。 */
 @media (max-height: 430px) {
-    header {
-        padding-block: 0;
-    }
-
-    h1 {
-        margin-block: 4px;
-    }
-
     .sidebar {
         --sidebar-min-width: 106px;
     }

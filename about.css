@@ -1,4 +1,5 @@
 @import "@fontsource/sawarabi-mincho/400.css";
+@import "./header.css";
 
 .icon-library {
     position: absolute;
@@ -12,10 +13,9 @@
     --bg: #5d98ba;
     --heading: #182e46;
     --ink: #182e46;
-    --accent: #9779b8;
     --border: #465b95;
-    --logo: var(--accent);
-    --logo-end: var(--border);
+    --c-accent: #9779b8;
+    --c-accent-dark: var(--border);
     --surface: rgba(255, 255, 255, 0.18);
     --line: rgba(29, 53, 87, 0.38);
     --button: #1d3557;
@@ -26,8 +26,8 @@
     --bg: #3a4172;
     --ink: #b5c3d3;
     --heading: #eef3ff;
-    --logo: #e4d6ff;
-    --logo-end: #aebfec;
+    --c-accent: #e4d6ff;
+    --c-accent-dark: #aebfec;
     --surface: rgba(255, 255, 255, 0.05);
     --line: rgba(174, 191, 236, 0.36);
     --button: #eef3ff;
@@ -80,7 +80,6 @@ svg {
 .dark .sun {
     display: block !important;
 }
-header,
 #theme,
 .more,
 .resources a,
@@ -91,24 +90,8 @@ header,
     align-items: center;
 }
 header {
-    justify-content: space-between;
-    padding: 22px 3.2vw 26px;
-    position: relative;
     z-index: 1;
     color: var(--heading);
-}
-.brand {
-    font-size: 40px;
-    line-height: 1.15;
-    font-weight: bold;
-    background: linear-gradient(var(--logo), var(--logo-end));
-    background-clip: text;
-    -webkit-text-fill-color: transparent;
-    white-space: nowrap;
-}
-.brand rt {
-    font-size: 0.6em;
-    letter-spacing: 0.05em;
 }
 .author a:hover,
 .resources a:hover {
@@ -116,12 +99,14 @@ header {
     text-underline-offset: 5px;
 }
 #theme {
+    align-self: center;
+    margin-right: 14px;
     width: 44px;
     height: 44px;
     justify-content: center;
     font-size: 22px;
 }
-.brand:hover,
+.title-ruby:hover,
 #theme:hover,
 .gifts button:hover {
     opacity: 0.88;
@@ -282,7 +267,7 @@ h1 strong {
     width: min(100%, 26em);
     display: flex;
     flex-direction: column;
-    justify-content: space-between;
+    justify-content: center;
 }
 .author {
     --author-icon-size: calc(2.75em - 3px);
@@ -298,6 +283,7 @@ h1 strong {
     box-shadow: 0 2px 6px #1d355733;
 }
 .author a {
+    margin-inline: auto;
     width: fit-content;
     gap: 0.8em;
     color: var(--heading);
@@ -311,7 +297,7 @@ h1 strong {
 .donate {
     display: flex;
     flex-direction: row-reverse;
-    align-items: stretch;
+    align-items: flex-start;
     gap: 1.45em;
 }
 .donate h2,
@@ -323,11 +309,11 @@ h1 strong {
     line-height: 1.8;
 }
 .gifts {
+    align-self: center;
     display: grid;
     flex: 1;
     min-width: 0;
     grid-template-columns: minmax(0, 1fr);
-    align-content: center;
     gap: 0.65em;
 }
 .gifts any-zap {
@@ -388,14 +374,9 @@ dialog#xlm {
     }
 }
 @media (max-width: 900px) {
-    header {
-        padding: 16px 5%;
-    }
-    .brand {
-        font-size: 31px;
-    }
     main {
         width: min(94%, 600px);
+        padding-bottom: env(safe-area-inset-bottom, 0px);
     }
     .reading,
     .details {
@@ -425,11 +406,15 @@ dialog#xlm {
         font-size: 1.55em;
     }
     .features {
-        font-size: min(3.85vw, 17px);
+        font-size: min(3.75vw, 17px);
+        gap: 1.25em;
     }
     .features .copy {
-        line-height: 1.6;
+        line-height: 1.72;
         gap: 0.8em;
+    }
+    .features .desktop-break {
+        display: none;
     }
     .features h2 {
         font-size: 1.62em;
@@ -451,9 +436,6 @@ dialog#xlm {
     .credits {
         width: min(100%, 26em);
     }
-    .author a {
-        margin-inline: auto;
-    }
     .credits .copy {
         line-height: 1.65;
         gap: 0.7em;
@@ -462,7 +444,7 @@ dialog#xlm {
         width: min(12vw, 60px);
     }
     .support {
-        gap: 1.5em;
+        gap: 1em;
     }
     .donate {
         gap: 1em;
@@ -480,9 +462,6 @@ dialog#xlm {
     }
     .gifts button {
         padding-inline: 4px;
-    }
-    .brand {
-        font-size: 26px;
     }
 }
 
