@@ -166,7 +166,7 @@ h2 {
     line-height: 1.18;
 }
 h1 {
-    font-size: 1.62em;
+    font-size: calc(1.62em - 2px);
     display: flex;
     align-items: center;
     gap: 0.65em;
@@ -403,7 +403,7 @@ dialog#xlm {
         line-height: 1.88;
     }
     .intro h1 {
-        font-size: 1.55em;
+        font-size: calc(1.55em - 2px);
     }
     .features {
         font-size: min(3.75vw, 17px);
